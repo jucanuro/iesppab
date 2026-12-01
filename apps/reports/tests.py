@@ -2565,6 +2565,53 @@ class AiEstimateTests(TestCase):
         )
         self.assertEqual(build_ai_estimate(report).percent, Decimal("40.00"))
 
+    def test_alcance_del_clasificador_y_aviso_de_muestra_pequena(self) -> None:
+        from apps.reports.ai_estimate import build_ai_estimate
+
+        report = self._report(
+            summary={
+                "ai_score_breakdown": {
+                    "classifier": {
+                        "ai_percent": "100.00",
+                        "evaluated_words": 1051,
+                        "evaluated_pieces": 6,
+                        "flagged_pieces": 6,
+                    }
+                }
+            }
+        )
+        estimate = build_ai_estimate(report)
+        self.assertIn("6 de 6 fragmentos", estimate.scope_note)
+        self.assertIn("1.051 palabras", estimate.scope_note)
+        self.assertIn("No es una probabilidad", estimate.scope_note)
+        self.assertIn("Muestra pequeña", estimate.small_sample_note)
+
+    def test_sin_aviso_de_muestra_pequena_con_bastante_prosa(self) -> None:
+        from apps.reports.ai_estimate import build_ai_estimate
+
+        report = self._report(
+            summary={
+                "ai_score_breakdown": {
+                    "classifier": {
+                        "ai_percent": "20.00",
+                        "evaluated_words": 4000,
+                        "evaluated_pieces": 20,
+                        "flagged_pieces": 4,
+                    }
+                }
+            }
+        )
+        estimate = build_ai_estimate(report)
+        self.assertIn("4 de 20 fragmentos", estimate.scope_note)
+        self.assertEqual(estimate.small_sample_note, "")
+
+    def test_heuristica_no_lleva_nota_de_alcance(self) -> None:
+        from apps.reports.ai_estimate import build_ai_estimate
+
+        estimate = build_ai_estimate(self._report(summary={}))
+        self.assertEqual(estimate.scope_note, "")
+        self.assertEqual(estimate.small_sample_note, "")
+
     def test_bandas_40_70(self) -> None:
         from apps.reports.ai_estimate import build_ai_estimate
 

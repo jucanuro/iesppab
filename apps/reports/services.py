@@ -1139,7 +1139,13 @@ class _AiReportPdfBuilder(_BasePdfBuilder):
                     Paragraph(
                         f"<b>IA estimada:</b> {floatformat(estimate.percent, 1)}%<br/>"
                         f"<b>Banda:</b> {band['label']}<br/>"
-                        f"<b>Fecha:</b> "
+                        + (f"{self._escape(estimate.scope_note)}<br/>" if estimate.scope_note else "")
+                        + (
+                            f"<b>{self._escape(estimate.small_sample_note)}</b><br/>"
+                            if estimate.small_sample_note
+                            else ""
+                        )
+                        + f"<b>Fecha:</b> "
                         f"{timezone.localtime(estimate.generated_at).strftime('%d/%m/%Y %H:%M')}<br/>"
                         f"<b>Versión:</b> {self._escape(estimate.version_label)}",
                         styles["small"],

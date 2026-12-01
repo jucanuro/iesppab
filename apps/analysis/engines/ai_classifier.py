@@ -150,6 +150,22 @@ class ClassifierResult:
         return data
 
 
+# Motivos por los que un segmento evaluable se queda sin piezas para el
+# modelo. Antes quedaba sin piezas y sin motivo: no se sabía por qué no se
+# había medido.
+REASON_PDF_ARTIFACTS = "texto-pdf-danado"
+REASON_SHORT_PIECES = "pocas-palabras-tras-normalizar"
+
+
+def _discard_reason(segment_text: str) -> str:
+    """Por qué `classifier_pieces` no dejó ninguna pieza de este segmento."""
+    normalized = ia_dataset.normalize_segment_text(segment_text)
+    for piece in ia_dataset._split_long(normalized):
+        if len(piece.split()) >= ia_dataset.MIN_SEGMENT_WORDS and ia_dataset.has_pdf_artifacts(piece):
+            return REASON_PDF_ARTIFACTS
+    return REASON_SHORT_PIECES
+
+
 def classifier_pieces(segment_text: str) -> list[str]:
     """Igual que `ia_dataset.prose_segments`, para un segmento ya evaluable."""
     normalized = ia_dataset.normalize_segment_text(segment_text)
@@ -255,6 +271,8 @@ class SegmentAIClassifier:
                     ClassifiedPiece(text=text, word_count=len(text.split()), probability=0.0)
                     for text in classifier_pieces(segment.evaluable_text)
                 ]
+                if not classified.pieces:
+                    classified.excluded_reason = _discard_reason(segment.evaluable_text)
             segments.append(classified)
 
         pieces = [piece for segment in segments for piece in segment.pieces]

@@ -236,7 +236,95 @@ def normalize_pdf_pages(pages_text: list[str]) -> str:
 
         previous_single = single
 
-    return "\n\n".join(blocks)
+    return rejoin_split_words("\n\n".join(blocks))
+
+
+# --- Palabras partidas por un espacio dentro de la palabra ---
+#
+# Algunos PDF (sobre todo los exportados con espaciado entre letras) hacen
+# que pypdf meta un espacio en medio de la palabra: "co mprensión",
+# "es tá", "comprende r", "cuent a", "eval uar". Esas palabras rotas
+# arruinan las frases que se buscan en la web (nunca coinciden con nada),
+# la comparación interna y el texto que ve el clasificador de IA (que
+# además descarta los trozos con letras sueltas). Se unen dos o tres
+# trozos seguidos cuando la palabra unida aparece entera en otra parte del
+# MISMO documento y al menos uno de los trozos no es una palabra corriente:
+# así "a sí" o "si no", que son español correcto, no se tocan.
+SPLIT_WORD_MAX_PARTS = 3
+# Palabras cortas y funcionales que, solas, son español correcto.
+_COMMON_SPANISH_WORDS = frozenset(
+    """
+    a al ante bajo cabe con contra de del desde durante en entre hacia hasta
+    mediante para por según sin so sobre tras versus vía
+    e o u y ni que si no sí ya mas más pero sino aun aún tan tanto como
+    cuando donde mientras porque pues luego
+    el la lo los las un una uno unos unas
+    yo tú él ella ello nos vos os les le me te se mi mis tu tus su sus
+    este esta esto estos estas ese esa eso esos esas aquel aquella
+    es son era ser fue han ha he hay va van da dan
+    muy poco poca bien mal casi solo sólo todo toda todos todas otro otra
+    cada cual cuál qué quién quien demás vez veces parte modo
+    """.split()
+)
+_LETTER_TOKEN_RE = re.compile(r"[^\W\d_]+")
+# Un trozo: puntuación delante (solo el primero), letras, puntuación detrás
+# (solo el último).
+_SPLIT_PART_RE = re.compile(r"([^\w\s]*)([^\W\d_]+)([^\w\s]*)")
+
+
+def rejoin_split_words(text: str) -> str:
+    """Une palabras partidas por un espacio interno (ver arriba)."""
+    vocabulary: dict[str, int] = {}
+    for token in _LETTER_TOKEN_RE.findall(text):
+        key = token.lower()
+        vocabulary[key] = vocabulary.get(key, 0) + 1
+
+    def is_fragment(word: str, candidate: str) -> bool:
+        # No es palabra corriente y es corta o no aparece más veces sola
+        # que la palabra unida ("medio ambiente" con "medio" frecuente no
+        # se toca).
+        key = word.lower()
+        if key in _COMMON_SPANISH_WORDS:
+            return False
+        return len(key) <= 3 or vocabulary.get(key, 0) <= vocabulary.get(candidate, 0)
+
+    def try_join(tokens: list[str]) -> str | None:
+        matches = [_SPLIT_PART_RE.fullmatch(token) for token in tokens]
+        if not all(matches):
+            return None
+        last = len(tokens) - 1
+        for index, match in enumerate(matches):
+            if (index > 0 and match.group(1)) or (index < last and match.group(3)):
+                return None
+            # Sin mayúscula en medio: "San Miguel" no se une.
+            if index > 0 and not match.group(2)[:1].islower():
+                return None
+        words = [match.group(2) for match in matches]
+        candidate = "".join(words).lower()
+        if vocabulary.get(candidate, 0) < 1:
+            return None
+        if not any(is_fragment(word, candidate) for word in words):
+            return None
+        return matches[0].group(1) + "".join(words) + matches[-1].group(3)
+
+    def fix_line(line: str) -> str:
+        tokens = line.split(" ")
+        result: list[str] = []
+        i = 0
+        while i < len(tokens):
+            for size in range(SPLIT_WORD_MAX_PARTS, 1, -1):
+                if i + size <= len(tokens):
+                    joined = try_join(tokens[i:i + size])
+                    if joined is not None:
+                        result.append(joined)
+                        i += size
+                        break
+            else:
+                result.append(tokens[i])
+                i += 1
+        return " ".join(result)
+
+    return "\n".join(fix_line(line) for line in text.split("\n"))
 
 
 # Un PDF de Google Docs (y algunos exportados desde Word) coloca cada palabra

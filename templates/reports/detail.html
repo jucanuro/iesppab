@@ -227,6 +227,8 @@
                                 {% include "components/gauge.html" with value=ai_estimate.percent display=ai_estimate.percent|floatformat:1|add:"%" label="IA estimada" tone="success" size=96 numsize="19px" %}
                             {% endif %}
                             <span class="mt-2 inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold leading-tight" style="background-color:{{ ai_estimate.band.bg }};border-color:{{ ai_estimate.band.border }};color:{{ ai_estimate.band.fg }};">{{ ai_estimate.band.label }}</span>
+                            {% if ai_estimate.scope_note %}<p class="mt-2 max-w-[15rem] text-[11px] leading-4 text-slate-600">{{ ai_estimate.scope_note }}</p>{% endif %}
+                            {% if ai_estimate.small_sample_note %}<p class="mt-1 max-w-[15rem] text-[11px] font-semibold leading-4 text-amber-700">{{ ai_estimate.small_sample_note }}</p>{% endif %}
                         {% else %}
                             <p class="my-auto text-[11.5px] font-semibold text-slate-600">IA estimada no disponible para este reporte.</p>
                         {% endif %}

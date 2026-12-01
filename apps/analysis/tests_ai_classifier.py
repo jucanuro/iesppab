@@ -233,6 +233,22 @@ class NoEvaluableTests(SimpleTestCase):
         self.assertEqual([p["text"] for p in report.ai_classifier_flagged_pieces], ["alta"])
 
 
+class DiscardReasonTests(SimpleTestCase):
+    def test_segment_without_pieces_gets_a_reason(self):
+        # Prosa evaluable pero llena de letras sueltas de un PDF dañado: el
+        # clasificador la descarta y ahora queda el motivo registrado.
+        danado = " ".join(
+            f"La do cente {i} p resenta r esultados s obre l a estrategia d e lectura con el grupo."
+            for i in range(25)
+        )
+        with mock.patch.object(SegmentAIClassifier, "predict", return_value=[]), \
+                mock.patch.object(SegmentAIClassifier, "threshold", new_callable=mock.PropertyMock, return_value=0.5):
+            result = SegmentAIClassifier(model_dir="x").analyze(danado + "\n\n" + TEXTO)
+        reasons = {s.excluded_reason for s in result.segments if not s.pieces}
+        self.assertIn(ai_classifier.REASON_PDF_ARTIFACTS, reasons)
+        self.assertNotIn("", reasons)
+
+
 class LanguageTests(SimpleTestCase):
     def test_spanish_and_english(self):
         from apps.analysis.engines.language import is_other_language

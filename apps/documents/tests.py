@@ -15,6 +15,7 @@ from apps.documents.extractors import (
     is_damaged_text,
     normalize_pdf_pages,
     read_pdf_pages,
+    rejoin_split_words,
 )
 from apps.documents.models import Document, DocumentKind, DocumentText
 
@@ -530,3 +531,45 @@ class InboxWithoutLinkTests(DocxDocumentTestMixin, TestCase):
 
         self.assertIn("Primero agrega el código de tu docente o asesor.", html)
         self.assertNotIn('id="documentUploadForm"', html)
+
+
+class RejoinSplitWordsTests(TestCase):
+    """Palabras partidas por un espacio interno en PDF ("co mprensión")."""
+
+    BASE = (
+        "La comprensión lectora está presente. Se debe evaluar y tomar en "
+        "cuenta lo que implica comprender.\n\n"
+    )
+
+    def test_une_trozos_si_la_palabra_entera_esta_en_el_documento(self):
+        text = self.BASE + (
+            "La co mprensión es tá ligada; hay que eval uar, tomando en cuent a "
+            "lo que comprende r exige (co mprensión)."
+        )
+        fixed = rejoin_split_words(text)
+        self.assertIn(
+            "La comprensión está ligada; hay que evaluar, tomando en cuenta "
+            "lo que comprender exige (comprensión).",
+            fixed,
+        )
+
+    def test_no_toca_espanol_correcto_ni_nombres(self):
+        text = self.BASE + (
+            "A sí mismo, si no hay medio ambiente sano, el medio importa. "
+            "Instituto San Miguel. Así, el sino y el medioambiente."
+        )
+        fixed = rejoin_split_words(text)
+        self.assertIn("A sí mismo, si no hay", fixed)
+        self.assertIn("San Miguel", fixed)
+
+    def test_no_une_sin_la_palabra_entera_ni_entre_lineas(self):
+        text = "El tex to sigue.\nLa compren\nsión sigue."
+        self.assertEqual(rejoin_split_words(text), text)
+
+    def test_normalize_pdf_pages_repara_las_palabras(self):
+        page = (
+            "La comprensión lectora está clara. Aquí es tá presente en la co mprensión del texto.\n"
+        )
+        self.assertIn(
+            "está presente en la comprensión", normalize_pdf_pages([page])
+        )

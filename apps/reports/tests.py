@@ -2652,3 +2652,17 @@ class AiEstimateTests(TestCase):
         self.assertEqual(
             build_ai_estimate(self._report(summary={})).note, AI_RESPONSIBLE_USE_NOTE
         )
+
+
+class AvisoBusquedaWebTests(SimpleTestCase):
+    def _report(self, summary):
+        from apps.reports.models import AnalysisReport
+
+        return AnalysisReport(ai_probability_percent=Decimal("0"), summary=summary)
+
+    def test_aviso_web(self):
+        self.assertEqual(self._report({}).web_search_notice, "")
+        self.assertEqual(self._report({"web_search": {"consultas_api": 12, "errores": {}}}).web_search_notice, "")
+        self.assertIn("desactivada", self._report({"web_search": {"omitida": "desactivada"}}).web_search_notice)
+        self.assertIn("sin cuota", self._report({"web_search": {"sin_cuota": True}}).web_search_notice)
+        self.assertIn("3 consultas fallaron", self._report({"web_search": {"errores": {"HTTP 500": 3}}}).web_search_notice)

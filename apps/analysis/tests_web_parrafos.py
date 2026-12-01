@@ -471,3 +471,53 @@ class BudgetTests(TestCase):
         self.assertEqual(Client.calls, 2)
         self.assertTrue(counter.quota_exhausted)
         self.assertEqual(counter.usage()["api"], 2)
+
+
+class WebSearchStatsTests(SimpleTestCase):
+    """Lo que hizo la búsqueda web queda en `last_stats` (y de ahí en el reporte)."""
+
+    @override_settings(WEB_ANALYSIS_ENABLED=False)
+    def test_disabled_search_is_recorded(self) -> None:
+        collector = WebCandidateCollector()
+        self.assertEqual(collector.collect(content="texto"), [])
+        self.assertEqual(collector.last_stats, {"omitida": "desactivada"})
+
+    @override_settings(WEB_ANALYSIS_ENABLED=True, BRAVE_SEARCH_API_KEY="")
+    def test_missing_key_is_recorded(self) -> None:
+        collector = WebCandidateCollector()
+        self.assertEqual(collector.collect(content="texto"), [])
+        self.assertEqual(collector.last_stats, {"omitida": "sin_clave"})
+
+    @override_settings(BRAVE_SEARCH_API_KEY="clave", BRAVE_EXTRA_SNIPPETS=False)
+    def test_client_counts_empty_results_cache_and_errors(self) -> None:
+        import requests
+
+        client = BraveWebSearchClient()
+        ok = mock.Mock(status_code=200)
+        ok.json.return_value = {"web": {"results": []}}
+        ok.raise_for_status.return_value = None
+        failure = requests.HTTPError(response=mock.Mock(status_code=429))
+        cache = {}
+        with mock.patch("apps.analysis.engines.web_search.web_cache.get_search_results",
+                        side_effect=lambda key: cache.get(key)), \
+                mock.patch("apps.analysis.engines.web_search.web_cache.store_search_results",
+                           side_effect=lambda key, query, items: cache.__setitem__(key, items)), \
+                mock.patch("apps.analysis.engines.web_search.requests.get",
+                           side_effect=[ok, failure]):
+            client.search('"frase uno"')
+            client.search('"frase uno"')
+            client.search('"frase dos"')
+
+        self.assertEqual(
+            client.run_stats(),
+            {
+                "consultas_api": 2,
+                "consultas_cache": 1,
+                "consultas_sin_resultados": 2,
+                "errores": {"HTTP 429": 1},
+                "sin_cuota": True,
+            },
+        )
+        client.reset_run_stats()
+        self.assertEqual(client.run_stats()["consultas_api"], 0)
+        self.assertFalse(client.quota_exhausted)

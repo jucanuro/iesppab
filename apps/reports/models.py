@@ -321,6 +321,22 @@ class AnalysisReport(TimeStampedModel):
         percent = Decimal(str(data["ai_percent"]))
         return {"percent": percent, **ai_classifier_band(percent)}
 
+    @property
+    def web_search_notice(self) -> str:
+        """Aviso si la búsqueda web no se hizo o quedó incompleta; "" si fue normal."""
+        stats = (self.summary or {}).get("web_search") or {}
+        skipped = stats.get("omitida")
+        if skipped == "desactivada":
+            return "La búsqueda web estaba desactivada en este análisis."
+        if skipped == "sin_clave":
+            return "La búsqueda web no se hizo: falta configurar la clave del buscador."
+        if stats.get("sin_cuota"):
+            return "La búsqueda web quedó incompleta: el buscador se quedó sin cuota."
+        errors = sum((stats.get("errores") or {}).values())
+        if errors:
+            return f"La búsqueda web quedó incompleta: {errors} consultas fallaron."
+        return ""
+
     def _classifier_data(self) -> dict | None:
         return ((self.summary or {}).get("ai_score_breakdown") or {}).get("classifier")
 

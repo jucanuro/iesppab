@@ -191,12 +191,32 @@ class BraveWebSearchClient:
         # para el log del análisis; no se guarda nada en la base.
         self.api_queries = 0
         self.consecutive_errors = 0
+        self.reset_run_stats()
+
+    def reset_run_stats(self) -> None:
+        """Contadores de un análisis; se guardan en el resumen del reporte."""
+        self.api_queries = 0
+        self.consecutive_errors = 0
+        self.quota_exhausted = False
+        self.cache_hits = 0
+        self.empty_results = 0
+        self.error_codes: dict[str, int] = {}
+
+    def run_stats(self) -> dict:
+        return {
+            "consultas_api": self.api_queries,
+            "consultas_cache": self.cache_hits,
+            "consultas_sin_resultados": self.empty_results,
+            "errores": dict(self.error_codes),
+            "sin_cuota": self.quota_exhausted,
+        }
 
     # Errores seguidos de la API a partir de los cuales se avisa en el log.
     CONSECUTIVE_ERRORS_WARNING = 3
 
     def _register_api_error(self, code: str, query: str) -> None:
         self.consecutive_errors += 1
+        self.error_codes[code] = self.error_codes.get(code, 0) + 1
         logger.error(
             "Brave Search falló: error=%s consulta_n=%s errores_seguidos=%s query=%s",
             code,
@@ -247,6 +267,9 @@ class BraveWebSearchClient:
         cached = web_cache.get_search_results(cache_key)
 
         if cached is not None:
+            self.cache_hits += 1
+            if not cached:
+                self.empty_results += 1
             return self._parse_results(cached)
 
         headers = {
@@ -325,6 +348,8 @@ class BraveWebSearchClient:
             for item in payload.get("web", {}).get("results", [])
         ]
         web_cache.store_search_results(cache_key, cleaned_query, items)
+        if not items:
+            self.empty_results += 1
 
         return self._parse_results(items)
 
@@ -842,9 +867,32 @@ class WebCandidateCollector:
         son los tramos (por carácter) que ya coincidieron con la base
         interna: esos párrafos son los últimos en recibir consulta.
         """
+        self.last_stats = {}
         if not getattr(settings, "WEB_ANALYSIS_ENABLED", True):
+            self.last_stats = {"omitida": "desactivada"}
             return []
 
+        if not getattr(self.search_client, "api_key", True):
+            self.last_stats = {"omitida": "sin_clave"}
+            logger.warning("Búsqueda web omitida: BRAVE_SEARCH_API_KEY no configurada.")
+            return []
+
+        reset = getattr(self.search_client, "reset_run_stats", None)
+        if reset:
+            reset()
+        try:
+            return self._collect(content=content, covered_ranges=covered_ranges)
+        finally:
+            run_stats = getattr(self.search_client, "run_stats", None)
+            stats = run_stats() if callable(run_stats) else None
+            if isinstance(stats, dict):
+                self.last_stats = {**self.last_stats, **stats}
+
+    def _collect(
+        self,
+        content: str,
+        covered_ranges: Sequence[tuple[int, int]],
+    ) -> list[WebPageContent]:
         if self.query_mode == "parrafos":
             return self._collect_by_paragraphs(content=content, covered_ranges=covered_ranges)
 

@@ -313,6 +313,7 @@ class DocumentAnalysisService:
                     exclude_bibliography=exclude_bibliography,
                     quoted_ranges=quoted_ranges,
                     similarity=similarity,
+                    web_search_stats=dict(self.web_candidate_collector.last_stats or {}),
                 )
 
                 if similarity.span_result is not None:
@@ -1285,6 +1286,7 @@ class DocumentAnalysisService:
         quoted_ranges: list[tuple[int, int]] | None = None,
         similarity: SimilarityRunResult | None = None,
         possibly_damaged_text: bool = False,
+        web_search_stats: dict | None = None,
     ) -> AnalysisReport:
         risk_level = self._resolve_risk_level(
             similarity_percent=total_similarity_percent,
@@ -1329,6 +1331,10 @@ class DocumentAnalysisService:
                     ),
                     "ai_score_breakdown": ai_score_breakdown or {},
                     "texto_posiblemente_danado": possibly_damaged_text,
+                    # Qué hizo la búsqueda web (consultas, caché, sin
+                    # resultados, errores de Brave u omisión): un 0 % web
+                    # se puede explicar sin los logs del worker.
+                    "web_search": web_search_stats or {},
                     "excluded_sections": excluded_sections,
                     # Rangos de `analyzed_content` descontados del %: el
                     # visor y el PDF no pintan similitud dentro de ellos.

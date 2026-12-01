@@ -27,6 +27,12 @@ WIKI_WINDOW_WORDS = 2000
 CONTROL_SEGMENTS_PER_DOC = 15
 OJS_SEGMENTS_PER_DOC = 3
 RECENT_SEGMENTS_PER_DOC = 5
+# Humanos RECIENTES (tesis del instituto 2022+ y UPeU 2022-26) usados para
+# entrenar, calibrar el umbral y aceptar el modelo. Se parten por documento.
+RECENT_TRAIN_SEGMENTS_PER_DOC = 40
+RECENT_ORIGIN = "humano_reciente_split"
+RECENT_SPLITS = (("train", 0.60), ("val", 0.20), ("test", 0.20))
+RECENT_EXCLUDE_FILE = "excluir.txt"
 SPLIT_SEED = 20261110
 
 # Particiones: "train"/"val"/"test" (UPeU <=2021, Wikipedia y OJS de entrenamiento),
@@ -50,6 +56,17 @@ class Command(v1.Command):
         parser.add_argument("--max-humanos", type=int, default=MAX_HUMAN_SEGMENTS)
         parser.add_argument("--wikipedia", default=str(RAW_DIR / "wikipedia_articulos.jsonl"))
         parser.add_argument("--ojs", default=str(RAW_DIR / "ojs_articulos.jsonl"))
+        parser.add_argument(
+            "--recientes-entrenamiento",
+            action="store_true",
+            help=(
+                "Usa las tesis humanas recientes (eval_ia/humanos del instituto y "
+                "eval_ia/humanos_upeu_2022plus) como humanos de train/val/test, partidas por "
+                "documento, en vez de dejarlas solo como diagnóstico. Los documentos "
+                "listados en eval_ia/humanos/excluir.txt (uno por línea, sin extensión) "
+                "se omiten: úsalo para los que se sepa o sospeche que usaron IA."
+            ),
+        )
 
     def handle(self, *args, **options) -> None:
         wikipedia = Path(options["wikipedia"])
@@ -63,7 +80,10 @@ class Command(v1.Command):
         wiki_rows = self._wikipedia_rows(wikipedia)
         ojs_rows = self._ojs_rows(Path(options["ojs"]))
         control_rows = self._capped(self._control_rows(), CONTROL_SEGMENTS_PER_DOC)
-        recent_rows = self._recent_rows()
+        if options["recientes_entrenamiento"]:
+            recent_rows = self._recent_split_rows()
+        else:
+            recent_rows = self._recent_rows()
         fixed = len(wiki_rows) + len(ojs_rows) + len(control_rows) + len(recent_rows)
         corpus_cap = cap - fixed
         if corpus_cap <= 0:
@@ -135,6 +155,42 @@ class Command(v1.Command):
             rng.shuffle(group)
             kept += group[:per_document]
         return kept
+
+    def _recent_split_rows(self) -> list[dict]:
+        """
+        Tesis humanas recientes como train/val/test por DOCUMENTO (nunca el
+        mismo documento en dos particiones). Con ellas el modelo y su umbral se
+        ajustan y se aceptan también con prosa académica moderna: el v1 y el v2
+        solo vieron humanos de antes de 2022 y marcaban como IA el 54-81 % de
+        las tesis recientes del instituto.
+        """
+        extractor = DocumentTextExtractor()
+        excluded = set()
+        exclude_file = EVAL_DIR / "humanos" / RECENT_EXCLUDE_FILE
+        if exclude_file.exists():
+            excluded = {
+                line.strip() for line in exclude_file.read_text(encoding="utf-8").splitlines()
+                if line.strip() and not line.startswith("#")
+            }
+        files = []
+        for folder in ("humanos", "humanos_upeu_2022plus"):
+            for pattern in ("*.pdf", "*.docx"):
+                files += sorted((EVAL_DIR / folder).glob(pattern))
+        files = [f for f in files if f.stem not in excluded]
+        if not files:
+            raise CommandError(
+                "No hay tesis recientes en eval_ia/humanos ni eval_ia/humanos_upeu_2022plus."
+            )
+        stems = [f"{f.parent.name}/{f.stem}" for f in files]
+        order = list(range(len(files)))
+        random.Random(SPLIT_SEED).shuffle(order)
+        assigned = v1._assign_splits([stems[i] for i in order], RECENT_SPLITS)
+        rows = []
+        for path, stem in zip(files, stems):
+            raw = extractor.extract(v1._file_document(path)).content
+            rows += v1._rows(ia_dataset.prose_segments(raw), v1.LABEL_HUMAN, RECENT_ORIGIN,
+                             stem, assigned[stem], "")
+        return self._capped(rows, RECENT_TRAIN_SEGMENTS_PER_DOC)
 
     def _recent_rows(self) -> list[dict]:
         """Solo diagnóstico: UPeU 2022-26 y los artículos de Wikipedia con los que se vio el FP del v1."""

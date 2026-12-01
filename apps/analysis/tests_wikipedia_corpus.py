@@ -216,3 +216,20 @@ class RecientesEnEntrenamientoTests(SimpleTestCase):
             with mock.patch.object(v2, "EVAL_DIR", Path(tmp)):
                 with self.assertRaises(CommandError):
                     v2.Command()._recent_split_rows()
+
+    def test_archivo_danado_se_omite_sin_detener_el_export(self):
+        from unittest import mock
+        from apps.analysis.management.commands import exportar_dataset_ia_v2 as v2
+        with tempfile.TemporaryDirectory() as tmp:
+            eval_dir = Path(tmp)
+            (eval_dir / "humanos").mkdir()
+            for n in range(4):
+                self._docx(eval_dir / "humanos" / f"tesis{n}.docx", n)
+            (eval_dir / "humanos" / "rota.docx").write_bytes(b"esto no es un docx")
+            with mock.patch.object(v2, "EVAL_DIR", eval_dir):
+                command = v2.Command()
+                command.stdout = mock.Mock()
+                command.stderr = mock.Mock()
+                rows = command._recent_split_rows()
+        self.assertEqual(len({r["documento"] for r in rows}), 4)
+        self.assertNotIn("humanos/rota", {r["documento"] for r in rows})

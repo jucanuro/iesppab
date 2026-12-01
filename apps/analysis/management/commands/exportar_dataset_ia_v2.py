@@ -186,10 +186,18 @@ class Command(v1.Command):
         random.Random(SPLIT_SEED).shuffle(order)
         assigned = v1._assign_splits([stems[i] for i in order], RECENT_SPLITS)
         rows = []
+        skipped = []
         for path, stem in zip(files, stems):
-            raw = extractor.extract(v1._file_document(path)).content
+            try:
+                raw = extractor.extract(v1._file_document(path)).content
+            except Exception as exc:  # DOCX/PDF dañado: se omite, no se detiene el export
+                skipped.append(stem)
+                self.stderr.write(f"Se omite {path.name}: no se pudo leer ({exc.__class__.__name__}).")
+                continue
             rows += v1._rows(ia_dataset.prose_segments(raw), v1.LABEL_HUMAN, RECENT_ORIGIN,
                              stem, assigned[stem], "")
+        if skipped:
+            self.stdout.write(f"Tesis recientes omitidas por no poder leerse: {len(skipped)}")
         return self._capped(rows, RECENT_TRAIN_SEGMENTS_PER_DOC)
 
     def _recent_rows(self) -> list[dict]:

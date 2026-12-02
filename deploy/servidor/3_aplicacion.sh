@@ -16,8 +16,13 @@ if [[ ! -d "$APP_DIR/.git" ]]; then
   if [[ ! -f "$LLAVE" ]]; then
     sudo -u "$APP_USER" -H ssh-keygen -q -t ed25519 -N "" -C "servidor-iesppab" -f "$LLAVE"
   fi
-  sudo -u "$APP_USER" -H ssh-keyscan -q github.com >> "$APP_HOME/.ssh/known_hosts" 2>/dev/null
-  chown "$APP_USER:$APP_USER" "$APP_HOME/.ssh/known_hosts"
+  # ssh-keyscan puede devolver error aunque haya obtenido la llave: no debe cortar el script.
+  if ! grep -qs '^github.com ' "$APP_HOME/.ssh/known_hosts"; then
+    sudo -u "$APP_USER" -H ssh-keyscan -t ed25519 github.com 2>/dev/null >> "$APP_HOME/.ssh/known_hosts" || true
+  fi
+  chown "$APP_USER:$APP_USER" "$APP_HOME/.ssh/known_hosts" 2>/dev/null || true
+  grep -qs '^github.com ' "$APP_HOME/.ssh/known_hosts" \
+    || { echo "No pude obtener la llave de github.com (¿red?). Prueba: ssh-keyscan github.com"; exit 1; }
   if ! sudo -u "$APP_USER" -H git clone -q --branch "$RAMA" "$REPO_URL" "$APP_DIR"; then
     echo
     echo "GitHub no aceptó la llave. Agrega esta llave como Deploy key (solo lectura) en"

@@ -26,6 +26,9 @@ python manage.py createsuperuser
 python manage.py collectstatic
 ```
 
+Deployment to a fresh Ubuntu 24.04 VPS (provider-agnostic) is scripted in `deploy/servidor/` (numbered
+scripts + `GUIA.md`); corpus export/import/re-harvest lives in `deploy/corpus/` (`PLAN.md`).
+
 Environment config is loaded via `python-decouple`/`dotenv` from `.env.local` (local dev, preferred if present)
 or `.env` (production), selectable via `DJANGO_ENV_FILE`. `DJANGO_ENV` must be `local` or `production`; in
 `production`, `DEBUG` and empty `ALLOWED_HOSTS` raise at startup. See `.env.example` for all variables

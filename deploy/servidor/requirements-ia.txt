@@ -1,0 +1,5 @@
+# Solo lo que necesita el clasificador IA (AI_DETECTION_MODE=classifier) en el
+# servidor. Lo experimental (perplejidad, embeddings) queda en requirements-local.txt.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.13.0+cpu
+transformers==5.15.0

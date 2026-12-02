@@ -70,9 +70,21 @@ paso "Zona horaria America/Lima"
 timedatectl set-timezone America/Lima
 
 paso "Firewall (SSH + HTTP/HTTPS)"
-ufw allow OpenSSH
-ufw allow 'Nginx Full'
-ufw --force enable
+if [[ -f /etc/iptables/rules.v4 ]] && grep -q -- '-j REJECT' /etc/iptables/rules.v4; then
+  # Imagen de Oracle Cloud: trae iptables propio que rechaza todo salvo SSH.
+  # No se mezcla con ufw: se abren 80/443 antes del REJECT y se guarda.
+  for puerto in 80 443; do
+    iptables -C INPUT -p tcp -m state --state NEW --dport "$puerto" -j ACCEPT 2>/dev/null \
+      || iptables -I INPUT "$(iptables -L INPUT --line-numbers | awk '/REJECT/{print $1; exit}')" \
+           -p tcp -m state --state NEW --dport "$puerto" -j ACCEPT
+  done
+  netfilter-persistent save
+  echo "Oracle: 80/443 abiertos en iptables. Ábrelos también en la Security List de la VCN (ver GUIA)."
+else
+  ufw allow OpenSSH
+  ufw allow 'Nginx Full'
+  ufw --force enable
+fi
 systemctl enable --now fail2ban unattended-upgrades
 
 paso "Listo"

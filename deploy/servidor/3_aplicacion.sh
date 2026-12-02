@@ -35,7 +35,11 @@ paso "Entorno virtual y dependencias (torch tarda unos minutos)"
 [[ -x "$APP_DIR/venv/bin/python" ]] || como_app "python3 -m venv venv"
 como_app "venv/bin/pip install -q --upgrade pip"
 como_app "venv/bin/pip install -q -r requirements.txt"
-como_app "venv/bin/pip install -q -r deploy/servidor/requirements-ia.txt"
+# torch solo CPU. En ARM (Oracle Ampere) PyPI trae CUDA (varios GB): se usa el índice CPU.
+como_app "venv/bin/pip install -q -r deploy/servidor/requirements-ia.txt" \
+  || como_app "venv/bin/pip install -q torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu \
+               && venv/bin/pip install -q transformers==5.15.0"
+como_app "venv/bin/python -c 'import torch, transformers; print(\"torch\", torch.__version__, \"| CUDA:\", torch.cuda.is_available())'"
 
 paso ".env de producción"
 if [[ -f "$APP_DIR/.env" ]]; then

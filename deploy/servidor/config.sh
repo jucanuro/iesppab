@@ -19,3 +19,7 @@ DB_SECRETO=/root/iesppab_db.txt
 requiere_root() { [[ $EUID -eq 0 ]] || { echo "Ejecutar con sudo."; exit 1; }; }
 paso() { echo; echo "==> $*"; }
 como_app() { sudo -u "$APP_USER" -H bash -c "cd '$APP_DIR' && $*"; }
+
+# Si un comando falla, decir cuál y en qué línea (antes el script se cortaba sin mensaje).
+set -E
+trap 'echo "ERROR en $(basename "$0") línea $LINENO: $BASH_COMMAND" >&2' ERR

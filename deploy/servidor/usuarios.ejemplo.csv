@@ -1,0 +1,4 @@
+usuario,correo,rol,nombres,apellidos
+jucanuro,CORREO_DE_JUAN_CARLOS,ADMIN,Juan Carlos,Núñez Rodrigo
+directora,directora@iesp-alfonsobarranteslingan.edu.pe,DIRECTOR,NOMBRES,APELLIDOS
+docente1,docente1@iesp-alfonsobarranteslingan.edu.pe,TEACHER,NOMBRES,APELLIDOS

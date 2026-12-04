@@ -1,0 +1,11 @@
+{% load portal %}<a class="noticia{% if destacada %} destacada{% endif %}" href="{{ n.get_absolute_url }}" data-revelar style="--d:{{ forloop.counter0|default:0 }}">
+  <div class="noticia-img">{% if n.foto %}<img src="{{ n.foto }}" alt="" loading="lazy">{% endif %}
+    <time class="noticia-fecha" datetime="{{ n.fecha|date:'Y-m-d' }}"><b>{{ n.fecha|date:"d" }}</b>{{ n.fecha|date:"M Y" }}</time>
+  </div>
+  <div class="noticia-cuerpo">
+    {% if n.categoria %}<span class="chip">{{ n.categoria }}</span>{% endif %}{% if n.es_evento %}<span class="chip chip-oro">Evento</span>{% endif %}
+    <h3>{{ n.titulo }}</h3>
+    <p>{{ n.resumen }}</p>
+    <span class="leer">Leer más {% icono "flecha" %}</span>
+  </div>
+</a>

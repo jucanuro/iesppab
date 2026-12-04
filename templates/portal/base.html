@@ -1,0 +1,136 @@
+{% load static portal %}<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a1a44">
+<title>{% block title %}{{ sitio.nombre }}{% endblock %}</title>
+<meta name="description" content="{% block descripcion %}{{ sitio.subtitulo }} · Educación Inicial · San Miguel, Cajamarca{% endblock %}">
+<link rel="icon" href="{% if sitio.logo %}{{ sitio.logo.url }}{% else %}{% static 'img/logo-iesppabl.png' %}{% endif %}">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'portal/portal.css' %}">
+{% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}interior{% endblock %}">
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+<div class="progreso" aria-hidden="true"><span id="progreso"></span></div>
+
+<div class="topbar">
+  <div class="cont topbar-in">
+    <span class="topbar-dato">{% icono "telefono" %} {{ sitio.telefono }}</span>
+    <span class="topbar-dato ocultar-movil">{% icono "reloj" %} {{ sitio.horario }}</span>
+    <nav class="topbar-nav" aria-label="Plataformas">
+      {% for n in menu_superior %}<a href="{{ n.item.enlace }}"{% if n.item.nueva_pestana %} target="_blank" rel="noopener"{% endif %}>{{ n.item.titulo }}</a>{% endfor %}
+    </nav>
+  </div>
+</div>
+
+<header class="cabecera" id="cabecera">
+  <div class="cont cabecera-in">
+    <a class="marca" href="{% url 'portal:inicio' %}" aria-label="Inicio">
+      <img src="{% if sitio.logo %}{{ sitio.logo.url }}{% else %}{% static 'img/logo-iesppabl.png' %}{% endif %}" alt="" width="44" height="57">
+      <span><b>IESPP Alfonso<br>Barrantes Lingán</b><small>San Miguel · Cajamarca</small></span>
+    </a>
+    <nav class="menu" id="menu" aria-label="Menú principal">
+      {% for n in menu %}
+      <div class="menu-item{% if n.hijos %} tiene-sub{% endif %}">
+        <a class="menu-tab" href="{{ n.item.enlace }}"{% if n.hijos %} aria-haspopup="true"{% endif %}>{{ n.item.titulo }}{% if n.hijos %}<i class="flechita" aria-hidden="true"></i>{% endif %}</a>
+        {% if n.hijos %}
+        <div class="sub{% if n.mega %} mega{% endif %}" style="--cols:{{ n.hijos|length }}">
+          {% if n.mega %}
+            {% for c in n.hijos %}<div class="sub-col"><h6>{{ c.item.titulo }}</h6>
+              {% for h in c.hijos %}<a href="{{ h.item.enlace }}"{% if h.item.externo %} target="_blank" rel="noopener"{% endif %}>{{ h.item.titulo }}{% if h.item.externo %} {% icono "externo" "ic-mini" %}{% endif %}</a>{% endfor %}
+            </div>{% endfor %}
+          {% else %}
+            {% for h in n.hijos %}<a href="{{ h.item.enlace }}"{% if h.item.externo %} target="_blank" rel="noopener"{% endif %}>{{ h.item.titulo }}</a>{% endfor %}
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </nav>
+    <div class="acciones">
+      <button class="btn-redondo" type="button" data-abrir="buscador" aria-label="Buscar">{% icono "buscar" %}</button>
+      <a class="btn btn-oro btn-originalidad" href="{{ url_originalidad }}" target="_blank" rel="noopener" aria-label="Ir a Originalidad">{% icono "lupa" %} <span>Originalidad</span></a>
+      <button class="btn-redondo hamburguesa" type="button" id="hamburguesa" aria-label="Abrir menú" aria-expanded="false">{% icono "menu" %}</button>
+    </div>
+  </div>
+</header>
+
+<main id="contenido">
+{% if messages %}<div class="avisos">{% for m in messages %}<div class="aviso-flot {{ m.tags }}" role="status">{{ m }}</div>{% endfor %}</div>{% endif %}
+{% block contenido %}{% endblock %}
+</main>
+
+<footer class="pie">
+  <div class="pie-ola" aria-hidden="true"><svg viewBox="0 0 1440 80" preserveAspectRatio="none"><path d="M0 40c240 40 480 40 720 0s480-40 720 0v40H0z"/></svg></div>
+  <div class="cont pie-grid">
+    <div class="pie-marca">
+      <img src="{% if sitio.logo %}{{ sitio.logo.url }}{% else %}{% static 'img/logo-iesppabl.png' %}{% endif %}" alt="" width="54" height="70">
+      <p><b>{{ sitio.nombre }}</b><br>{{ sitio.subtitulo }}</p>
+      <div class="redes">
+        {% if sitio.facebook %}<a href="{{ sitio.facebook }}" target="_blank" rel="noopener" aria-label="Facebook">{% icono "facebook" %}</a>{% endif %}
+        {% if sitio.youtube %}<a href="{{ sitio.youtube }}" target="_blank" rel="noopener" aria-label="YouTube">{% icono "youtube" %}</a>{% endif %}
+        {% if sitio.tiktok %}<a href="{{ sitio.tiktok }}" target="_blank" rel="noopener" aria-label="TikTok">{% icono "tiktok" %}</a>{% endif %}
+        <a href="mailto:{{ sitio.correo_direccion }}" aria-label="Correo">{% icono "correo" %}</a>
+      </div>
+    </div>
+    {% for n in menu %}{% if forloop.counter > 1 and forloop.counter < 5 %}
+    <div><h4>{{ n.item.titulo }}</h4>
+      {% for c in n.hijos|slice:":6" %}{% if c.item.es_columna %}{% for h in c.hijos|slice:":3" %}<a href="{{ h.item.enlace }}">{{ h.item.titulo }}</a>{% endfor %}{% else %}<a href="{{ c.item.enlace }}">{{ c.item.titulo }}</a>{% endif %}{% endfor %}
+    </div>
+    {% endif %}{% endfor %}
+    <div><h4>Contacto</h4>
+      <p class="pie-dato">{% icono "ubicacion" %} {{ sitio.direccion }}</p>
+      <p class="pie-dato">{% icono "telefono" %} {{ sitio.telefono }}</p>
+      <p class="pie-dato">{% icono "reloj" %} {{ sitio.horario }}</p>
+      <p class="pie-dato rompe">{% icono "correo" %} {{ sitio.correo_secretaria }}</p>
+    </div>
+  </div>
+  <div class="cont pie-miembro"><b>Miembro de</b>{% for x in sitio.miembros %}<span>{{ x }}</span>{% endfor %}</div>
+  <div class="pie-legal"><div class="cont">© {% now "Y" %} {{ sitio.nombre }} · {{ sitio.direccion }} · Todos los derechos reservados.</div></div>
+</footer>
+
+{# Buscador a pantalla completa #}
+<div class="capa" id="buscador" role="dialog" aria-modal="true" aria-label="Buscar en el sitio" hidden>
+  <button class="capa-cerrar" type="button" data-cerrar aria-label="Cerrar">{% icono "cerrar" %}</button>
+  <form class="buscador" action="{% url 'portal:buscar' %}" method="get">
+    <label for="q-global">¿Qué estás buscando?</label>
+    <div class="buscador-campo">{% icono "buscar" %}<input id="q-global" name="q" placeholder="Admisión, matrícula, reglamento…" autocomplete="off"></div>
+    <div class="sugerencias">
+      <a href="{% url 'portal:buscar' %}?q=Admisión">Admisión 2027-I</a><a href="{% url 'portal:buscar' %}?q=Matrícula">Matrícula</a><a href="{% url 'portal:buscar' %}?q=Reglamento">Reglamento</a><a href="{% url 'portal:buscar' %}?q=Mesa de partes">Mesa de partes</a><a href="{% url 'portal:buscar' %}?q=Directorio">Directorio</a>
+    </div>
+  </form>
+</div>
+
+{# Mensaje de la dirección (#mensaje) #}
+<div class="capa capa-clara" id="mensaje" role="dialog" aria-modal="true" aria-label="{{ sitio.mensaje_titulo }}" hidden>
+  <div class="mensaje">
+    <button class="capa-cerrar" type="button" data-cerrar aria-label="Cerrar">{% icono "cerrar" %}</button>
+    <div class="mensaje-video" data-video="{% if sitio.mensaje_video %}{{ sitio.mensaje_video.url }}{% endif %}" data-youtube="{{ sitio.youtube_embed }}">
+      {% if sitio.mensaje_foto %}<img src="{{ sitio.mensaje_foto.url }}" alt="">{% endif %}
+      {% if sitio.mensaje_video or sitio.youtube_embed %}<button class="play" type="button" aria-label="Reproducir video">{% icono "play" %}</button>
+      {% else %}<span class="mensaje-sinvideo">{% icono "play" %}<small>El video se sube desde el panel de administración</small></span>{% endif %}
+    </div>
+    <div class="mensaje-texto">
+      <span class="eyebrow">{{ sitio.mensaje_titulo }}</span>
+      <h3>{{ sitio.mensaje_autor }}</h3><small>{{ sitio.mensaje_cargo }}</small>
+      <p>{{ sitio.mensaje_texto|linebreaksbr }}</p>
+    </div>
+  </div>
+</div>
+
+<div class="capa capa-oscura" id="visor" role="dialog" aria-modal="true" aria-label="Galería" hidden>
+  <button class="capa-cerrar" type="button" data-cerrar aria-label="Cerrar">{% icono "cerrar" %}</button>
+  <button class="visor-nav ant" type="button" aria-label="Anterior">{% icono "chevron" %}</button>
+  <figure class="visor-fig"><img alt=""><figcaption></figcaption></figure>
+  <button class="visor-nav sig" type="button" aria-label="Siguiente">{% icono "chevron" %}</button>
+</div>
+
+<button class="subir" id="subir" type="button" aria-label="Volver arriba">{% icono "subir" %}</button>
+{% if sitio.whatsapp %}<a class="wsp" href="https://wa.me/{{ sitio.whatsapp }}" target="_blank" rel="noopener" aria-label="WhatsApp">{% icono "whatsapp" %}</a>{% endif %}
+
+<script src="{% static 'portal/portal.js' %}" defer></script>
+</body>
+</html>

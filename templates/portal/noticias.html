@@ -1,0 +1,18 @@
+{% extends "portal/base.html" %}
+{% block title %}Noticias y eventos · {{ sitio.nombre }}{% endblock %}
+{% block contenido %}
+{% include "portal/_cabecera_interior.html" with titulo="Noticias y eventos" seccion="Actualidad" resumen="Sucesos actuales, relevantes y de interés público de la comunidad educativa." icono="megafono" %}
+<div class="cont seccion-corta">
+  <nav class="filtros" aria-label="Filtrar noticias">
+    <a href="{% url 'portal:noticias' %}" class="{% if not cat and request.GET.tipo != 'eventos' %}activo{% endif %}">Todas</a>
+    {% for c in categorias %}<a href="?categoria={{ c.slug }}" class="{% if cat == c.slug %}activo{% endif %}">{{ c.nombre }}</a>{% endfor %}
+    <a href="?tipo=eventos" class="{% if request.GET.tipo == 'eventos' %}activo{% endif %}">Eventos</a>
+  </nav>
+  <div class="noticias noticias-lista">
+    {% for n in noticias %}{% include "portal/_noticia.html" %}{% empty %}<p class="vacio">No hay publicaciones en esta categoría todavía.</p>{% endfor %}
+  </div>
+  {% if noticias.has_other_pages %}
+  <nav class="paginas">{% if noticias.has_previous %}<a href="?{% if cat %}categoria={{ cat }}&{% endif %}p={{ noticias.previous_page_number }}">Anterior</a>{% endif %}<span>Página {{ noticias.number }} de {{ noticias.paginator.num_pages }}</span>{% if noticias.has_next %}<a href="?{% if cat %}categoria={{ cat }}&{% endif %}p={{ noticias.next_page_number }}">Siguiente</a>{% endif %}</nav>
+  {% endif %}
+</div>
+{% endblock %}

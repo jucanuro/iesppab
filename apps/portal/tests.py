@@ -1,0 +1,101 @@
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.test import TestCase, override_settings
+
+from .models import MensajeContacto, MenuItem, Noticia, Pagina
+
+HOST = "portal.localhost"
+
+
+@override_settings(PORTAL_HOSTS=[HOST], ALLOWED_HOSTS=[HOST, "testserver", "localhost"])
+class PortalTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("poblar_portal", verbosity=0)
+
+    def get(self, url, **kw):
+        return self.client.get(url, HTTP_HOST=HOST, **kw)
+
+    def test_portada_en_dominio_principal(self):
+        r = self.get("/")
+        self.assertContains(r, "Formando docentes con vocación")
+        self.assertContains(r, "originalidad.iesp-alfonsobarranteslingan.edu.pe")
+
+    def test_otro_host_sigue_en_originalidad(self):
+        r = self.client.get("/", HTTP_HOST="localhost")
+        self.assertNotContains(r, "Formando docentes con vocación", status_code=r.status_code)
+
+    def test_menu_tres_niveles(self):
+        gestion = MenuItem.objects.get(titulo="Gestión institucional", padre=None)
+        self.assertEqual(gestion.hijos.filter(es_columna=True).count(), 3)
+        r = self.get("/")
+        self.assertContains(r, "Procesos académicos")
+        self.assertContains(r, "Mesa de partes virtual")
+
+    def test_carga_idempotente(self):
+        n = MenuItem.objects.count()
+        call_command("poblar_portal", verbosity=0)
+        self.assertEqual(MenuItem.objects.count(), n)
+
+    def test_paginas_y_plantillas(self):
+        for slug, texto in [("directorio", "Plana docente"), ("historia", "Creación de la institución"),
+                            ("organigrama", "Dirección General"), ("reglamento-institucional", "versión vigente")]:
+            self.assertContains(self.get(f"/p/{slug}/"), texto)
+
+    def test_pagina_no_publicada_da_404(self):
+        Pagina.objects.filter(slug="historia").update(publicada=False)
+        self.assertEqual(self.get("/p/historia/").status_code, 404)
+
+    def test_noticias_filtro(self):
+        r = self.get("/noticias/?categoria=investigacion")
+        self.assertContains(r, "Proyecto Integrador Anual")
+        self.assertNotContains(r, "Feliz Navidad")
+        n = Noticia.objects.first()
+        self.assertContains(self.get(n.get_absolute_url()), n.titulo)
+
+    def test_buscar(self):
+        self.assertContains(self.get("/buscar/?q=matrícula"), "Matrícula")
+
+    def test_contacto_guarda_mensaje(self):
+        r = self.client.post("/p/contactanos/", {"nombre": "Ana", "correo": "ana@example.com", "asunto": "Info",
+                                                 "mensaje": "Hola"}, HTTP_HOST=HOST)
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(MensajeContacto.objects.get().tipo, "contacto")
+
+    def test_contacto_invalido(self):
+        r = self.client.post("/p/contactanos/", {"nombre": "Ana", "correo": "no-es-correo", "asunto": "x",
+                                                 "mensaje": "x"}, HTTP_HOST=HOST)
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(MensajeContacto.objects.exists())
+
+    def test_mesa_partes_exige_pdf_real(self):
+        datos = {"nombre": "Ana", "dni": "12345678", "correo": "ana@example.com", "asunto": "Trámite",
+                 "mensaje": "Adjunto"}
+        falso = SimpleUploadedFile("a.pdf", b"no es pdf", content_type="application/pdf")
+        r = self.client.post("/p/mesa-de-partes-virtual/", {**datos, "adjunto": falso}, HTTP_HOST=HOST)
+        self.assertEqual(r.status_code, 400)
+        bueno = SimpleUploadedFile("a.pdf", b"%PDF-1.4 hola", content_type="application/pdf")
+        r = self.client.post("/p/mesa-de-partes-virtual/", {**datos, "adjunto": bueno}, HTTP_HOST=HOST)
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(MensajeContacto.objects.get().tipo, "tramite")
+        MensajeContacto.objects.get().adjunto.delete()
+
+    def test_trampa_bots(self):
+        r = self.client.post("/p/contactanos/", {"nombre": "Bot", "correo": "b@example.com", "asunto": "x",
+                                                 "mensaje": "x", "sitio_web": "spam"}, HTTP_HOST=HOST)
+        self.assertEqual(r.status_code, 400)
+
+    def test_admin_en_dominio_del_portal(self):
+        from django.contrib.auth import get_user_model
+
+        admin = get_user_model().objects.create_superuser("jefe", "jefe@example.com", "clave-larga-123")
+        self.client.force_login(admin)
+        for url in ["/admin/", "/admin/portal/menuitem/", "/admin/portal/pagina/add/",
+                    "/admin/portal/documento/", "/admin/portal/noticia/", "/admin/portal/cifra/",
+                    "/admin/portal/configuracionsitio/1/change/"]:
+            self.assertEqual(self.get(url).status_code, 200, url)
+
+    def test_adjunto_solo_para_administradores(self):
+        msg = MensajeContacto.objects.create(nombre="A", correo="a@example.com", asunto="x", mensaje="x")
+        r = self.get(f"/admin/portal/mensajecontacto/{msg.pk}/adjunto/")
+        self.assertEqual(r.status_code, 302)  # pide iniciar sesión

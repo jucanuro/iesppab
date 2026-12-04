@@ -1,0 +1,181 @@
+{% extends "portal/base.html" %}
+{% load portal %}
+{% block body_class %}portada{% endblock %}
+{% block contenido %}
+
+{# ---------- HERO: video o imágenes con Ken Burns, titular animado ---------- #}
+<section class="hero" id="hero" aria-roledescription="carrusel">
+  {% for d in diapositivas %}
+  <div class="hero-slide{% if forloop.first %} activa{% endif %}" data-i="{{ forloop.counter0 }}">
+    {% if d.video_src %}
+      <video class="hero-medio" autoplay muted loop playsinline preload="metadata" {% if d.fondo %}poster="{{ d.fondo }}"{% endif %}><source src="{{ d.video_src }}"></video>
+    {% else %}
+      <div class="hero-medio" style="background-image:url('{{ d.fondo }}')"></div>
+    {% endif %}
+    <div class="cont hero-texto">
+      {% if d.etiqueta %}<span class="eyebrow eyebrow-luz">{{ d.etiqueta }}</span>{% endif %}
+      <h1 class="titular" data-palabras>{{ d.titulo }}</h1>
+      {% if d.texto %}<p>{{ d.texto }}</p>{% endif %}
+      <div class="hero-botones">
+        {% if d.boton_texto %}<a class="btn btn-oro iman" href="{{ d.boton_url }}">{{ d.boton_texto }} {% icono "flecha" %}</a>{% endif %}
+        {% if d.boton2_texto %}<a class="btn btn-vidrio iman" href="{{ d.boton2_url }}">{{ d.boton2_texto }}</a>{% endif %}
+        <a class="btn-mensaje" href="#mensaje"><span>{% icono "play" %}</span> Mensaje de la directora</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+  <div class="hero-garabato" aria-hidden="true">
+    <svg viewBox="0 0 600 600"><path d="M300 60c90 0 170 40 210 120s20 190-40 260-170 110-260 80S60 410 50 320 90 140 160 100s70-40 140-40z"/></svg>
+  </div>
+  <div class="cont hero-pie">
+    <div class="hero-indices" role="tablist">
+      {% for d in diapositivas %}<button type="button" role="tab" class="{% if forloop.first %}activa{% endif %}" data-ir="{{ forloop.counter0 }}" aria-label="Diapositiva {{ forloop.counter }}"><span>0{{ forloop.counter }}</span><i><b></b></i><em>{{ d.etiqueta }}</em></button>{% endfor %}
+    </div>
+    <a class="scroll-indicador" href="#accesos" aria-label="Bajar"><span></span></a>
+  </div>
+</section>
+
+{# ---------- Accesos rápidos flotantes ---------- #}
+<section class="accesos" id="accesos">
+  <div class="cont accesos-grid">
+    <a class="acceso" href="{% url 'portal:pagina' 'admision-2027-i' %}" data-revelar>{% icono "calendario" "ic-acceso" %}<span><b>Admisión 2027-I</b><small>Requisitos y fechas</small></span>{% icono "flecha" "ic-ir" %}</a>
+    <a class="acceso" href="{% url 'portal:pagina' 'programa-de-estudios' %}" data-revelar>{% icono "birrete" "ic-acceso" %}<span><b>Programa de estudios</b><small>Educación Inicial</small></span>{% icono "flecha" "ic-ir" %}</a>
+    <a class="acceso" href="{% url 'portal:pagina' 'mesa-de-partes-virtual' %}" data-revelar>{% icono "archivo" "ic-acceso" %}<span><b>Mesa de partes</b><small>Trámites en línea</small></span>{% icono "flecha" "ic-ir" %}</a>
+    <a class="acceso" href="{% url 'portal:pagina' 'portal-de-transparencia' %}" data-revelar>{% icono "balanza" "ic-acceso" %}<span><b>Transparencia</b><small>Información pública</small></span>{% icono "flecha" "ic-ir" %}</a>
+  </div>
+</section>
+
+{# ---------- ¿Por qué estudiar con nosotros? ---------- #}
+<section class="seccion">
+  <div class="cont">
+    <header class="sec-cab" data-revelar>
+      <span class="eyebrow">Educación Inicial</span>
+      <h2>¿Por qué estudiar <span class="subraya">con nosotros?</span></h2>
+      <p>Una formación moderna, práctica e innovadora centrada en el desarrollo infantil integral.</p>
+    </header>
+    <div class="beneficios">
+      {% for b in beneficios %}
+      <article class="beneficio foco" data-revelar style="--d:{{ forloop.counter0 }}">
+        <div class="beneficio-ic">{% icono b.icono %}</div>
+        <h3>{{ b.titulo }}</h3>
+        <p>{{ b.texto }}</p>
+        <span class="beneficio-n" aria-hidden="true">{{ forloop.counter }}</span>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{# ---------- Recorrido: sección que cambia al hacer scroll ---------- #}
+{% if etapas %}
+<section class="recorrido" id="recorrido" style="--n:{{ etapas|length }}">
+  <div class="cont recorrido-grid">
+    <div class="recorrido-fijo">
+      <span class="eyebrow eyebrow-luz">Tu camino en el instituto</span>
+      <h2>De postulante a <span class="subraya subraya-oro">docente</span></h2>
+      <div class="recorrido-visor">
+        {% for e in etapas %}<div class="recorrido-foto{% if forloop.first %} activa{% endif %}" style="background-image:url('{{ e.foto }}')" data-paso="{{ forloop.counter0 }}"></div>{% endfor %}
+        <div class="recorrido-chip"><span id="paso-n">01</span> / 0{{ etapas|length }}</div>
+      </div>
+    </div>
+    <ol class="recorrido-pasos">
+      {% for e in etapas %}
+      <li class="paso{% if forloop.first %} activo{% endif %}" data-paso="{{ forloop.counter0 }}">
+        <div class="paso-ic">{% icono e.icono %}</div>
+        <div><span class="paso-n">Paso {{ forloop.counter }}</span><h3>{{ e.titulo }}</h3><p>{{ e.texto }}</p></div>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>
+{% endif %}
+
+{# ---------- Cifras ---------- #}
+{% if cifras %}
+<section class="cifras">
+  <div class="cont cifras-grid">
+    {% for c in cifras %}
+    <div class="cifra" data-revelar style="--d:{{ forloop.counter0 }}">
+      <b><span>{{ c.prefijo }}</span><span data-contar="{{ c.valor }}">{{ c.valor }}</span><span class="suf">{{ c.sufijo }}</span></b>
+      <p>{{ c.etiqueta }}</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# ---------- Galería ---------- #}
+{% if galeria %}
+<section class="seccion seccion-suave">
+  <div class="cont">
+    <header class="sec-cab sec-cab-fila" data-revelar>
+      <div><span class="eyebrow">Instalaciones</span><h2>Dale un vistazo a <span class="subraya">nuestro campus</span></h2></div>
+      <p>Haz clic en cada espacio para verlo en grande.</p>
+    </header>
+    <div class="galeria">
+      {% for f in galeria %}
+      <button type="button" class="galeria-item{% if f.grande %} grande{% endif %}" data-revelar data-visor="{{ f.foto }}" data-titulo="{{ f.titulo }}" data-desc="{{ f.descripcion }}" style="--d:{{ forloop.counter0 }}">
+        <img src="{{ f.foto }}" alt="{{ f.titulo }}" loading="lazy">
+        <span class="galeria-txt"><b>{{ f.titulo }}</b>{% icono "flecha" %}</span>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# ---------- Noticias ---------- #}
+<section class="seccion">
+  <div class="cont">
+    <header class="sec-cab sec-cab-fila" data-revelar>
+      <div><span class="eyebrow">Actualidad</span><h2>Noticias y <span class="subraya">eventos</span></h2></div>
+      <a class="btn btn-linea iman" href="{% url 'portal:noticias' %}">Ver todas {% icono "flecha" %}</a>
+    </header>
+    <div class="noticias noticias-inicio">
+      {% for n in noticias %}{% include "portal/_noticia.html" with destacada=forloop.first %}{% empty %}<p>Pronto publicaremos novedades.</p>{% endfor %}
+    </div>
+  </div>
+</section>
+
+{# ---------- Plataformas: tarjetas con brillo ---------- #}
+{% if plataformas %}
+<section class="plataformas">
+  <div class="cont">
+    <header class="sec-cab" data-revelar>
+      <span class="eyebrow eyebrow-luz">Entorno virtual</span>
+      <h2>Plataformas <span class="subraya subraya-oro">institucionales</span></h2>
+      <p>Accesos digitales para toda la comunidad educativa.</p>
+    </header>
+    <div class="plat-grid">
+      {% for p in plataformas %}
+      <a class="plat foco" href="{{ p.url }}" data-revelar style="--d:{{ forloop.counter0 }}"{% if p.url|slice:":4" == "http" %} target="_blank" rel="noopener"{% endif %}>
+        <span class="plat-ic">{% icono p.icono %}</span>
+        <b>{{ p.titulo }}</b><small>{{ p.descripcion }}</small>
+        <span class="plat-ir">{% icono "flecha" %}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# ---------- Ubicación ---------- #}
+<section class="seccion">
+  <div class="cont ubicacion">
+    <div class="ubic-info" data-revelar>
+      <span class="eyebrow">Visítanos</span>
+      <h2>Encuéntranos en <span class="subraya">San Miguel</span></h2>
+      <ul>
+        <li>{% icono "ubicacion" %}<div><b>Dirección</b>{{ sitio.direccion }}</div></li>
+        <li>{% icono "telefono" %}<div><b>Teléfono</b>{{ sitio.telefono }}</div></li>
+        <li>{% icono "reloj" %}<div><b>Horario de atención</b>{{ sitio.horario }}</div></li>
+        <li>{% icono "correo" %}<div><b>Correo</b><span class="rompe">{{ sitio.correo_direccion }}</span></div></li>
+      </ul>
+      <a class="btn btn-azul iman" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination={{ sitio.mapa_consulta|urlencode }}">Cómo llegar {% icono "flecha" %}</a>
+    </div>
+    <div class="ubic-mapa" data-revelar>
+      <iframe title="Mapa de ubicación" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q={{ sitio.mapa_consulta|urlencode }}&output=embed"></iframe>
+    </div>
+  </div>
+</section>
+{% endblock %}

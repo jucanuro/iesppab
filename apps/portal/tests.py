@@ -43,6 +43,7 @@ class PortalTests(TestCase):
         r = self.get("/")
         self.assertContains(r, "sub-foto")
         self.assertContains(r, "https://www.perueduca.pe/")
+        self.assertContains(r, "cinta-pista")
 
     def test_razones_y_anillos(self):
         r = self.get("/")

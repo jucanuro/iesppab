@@ -84,15 +84,20 @@
 
 {% if enlaces_interes %}
 <section class="enlaces" aria-labelledby="t-enlaces">
-  <div class="cont">
-    <h2 class="eyebrow eyebrow-luz" id="t-enlaces">Enlaces de interés</h2>
-    <div class="enlaces-grid">
+  <div class="cont enlaces-cab">
+    <div><span class="eyebrow">Sector educación</span><h2 id="t-enlaces">Enlaces de <span class="subraya">interés</span></h2></div>
+    <p>Plataformas oficiales que usarás como estudiante y como futuro docente.</p>
+  </div>
+  <div class="cinta" style="--n:{{ enlaces_interes|length }}">
+    <div class="cinta-pista">
+      {% for vuelta in "12" %}
       {% for e in enlaces_interes %}
-      <a class="enlace" href="{{ e.url }}" target="_blank" rel="noopener" data-revelar style="--d:{{ forloop.counter0 }}">
-        <span class="enlace-ic">{% if e.logo %}<img src="{{ e.logo.url }}" alt="" loading="lazy">{% else %}{% icono e.icono %}{% endif %}</span>
-        <b>{{ e.titulo }}</b><small>{{ e.descripcion }}</small>
-        {% icono "externo" "enlace-ir" %}
+      <a class="boleto tono-{% cycle 'a' 'b' 'c' 'd' 'e' 'f' 'g' %}" href="{{ e.url }}" target="_blank" rel="noopener"{% if vuelta == "2" %} aria-hidden="true" tabindex="-1"{% endif %}>
+        <span class="boleto-ic">{% if e.logo %}<img src="{{ e.logo.url }}" alt="" loading="lazy">{% else %}{% icono e.icono %}{% endif %}</span>
+        <span class="boleto-txt"><b>{{ e.titulo }}</b><small>{{ e.descripcion }}</small></span>
+        <span class="boleto-ir">{% icono "flecha" %}</span>
       </a>
+      {% endfor %}
       {% endfor %}
     </div>
   </div>

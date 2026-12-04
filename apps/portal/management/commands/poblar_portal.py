@@ -7,14 +7,17 @@ Los textos marcados con [ ] son marcadores para reemplazar por datos oficiales.
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 from django.conf import settings
+from django.core.files import File
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils.text import slugify
 
 from apps.portal import models as m
 
+MUESTRAS = Path(__file__).resolve().parents[2] / "muestras"
 U = "https://images.unsplash.com/photo-{}?w=1600&q=70&auto=format&fit=crop"
 
 PENDIENTE = (
@@ -215,20 +218,16 @@ class Command(BaseCommand):
     # --- portada y bloques ----------------------------------------------------
     def _portada(self, orig, enlaces):
         if not m.Diapositiva.objects.exists():
-            for i, (eti, tit, txt, img, b1, u1, b2, u2) in enumerate([
-                ("Educación Inicial", "Formando docentes con vocación y principios",
-                 "Profesionales expertos en el desarrollo integral de la Primera Infancia para una sociedad más humana.",
-                 "1503676260728-1c00da094a0b", "Conócenos", "/p/historia/", "Programa de estudios",
-                 "/p/programa-de-estudios/"),
-                ("Práctica desde el I ciclo", "Aprende en aulas reales desde el primer día",
-                 "Prácticas pre-profesionales en IE de la provincia por convenio con la UGEL San Miguel.",
-                 "1522202176988-66273c2fd55f", "Ver más", "/p/por-que-elegirnos/", "", ""),
-                ("Incentivo al mérito", "Becas del 50 % y 100 % al mérito académico",
-                 "Reconocemos a los estudiantes con los mejores puntajes de cada ciclo.",
-                 "1427504494785-3a9ca7044f45", "Solicitar información", "/p/contactanos/", "", ""),
-            ]):
-                m.Diapositiva.objects.create(etiqueta=eti, titulo=tit, texto=txt, imagen_url=U.format(img),
-                                             boton_texto=b1, boton_url=u1, boton2_texto=b2, boton2_url=u2, orden=i)
+            d = m.Diapositiva(
+                etiqueta="Educación Inicial", titulo="Formando docentes con vocación y principios",
+                boton_texto="Admisión 2027-I", boton_url="/p/admision-2027-i/",
+                boton2_texto="Conócenos", boton2_url="/p/historia/",
+            )
+            # Video de ejemplo: se reemplaza desde el panel por uno del instituto.
+            for campo, nombre in ((d.video, "portada.mp4"), (d.imagen, "portada.jpg")):
+                with (MUESTRAS / nombre).open("rb") as f:
+                    campo.save(nombre, File(f), save=False)
+            d.save()
         if not m.Beneficio.objects.exists():
             for i, (t, x, ic) in enumerate([
                 ("Formación de calidad", "Desarrolla las competencias para educar, orientar y acompañar a los niños en sus primeros años.", "birrete"),

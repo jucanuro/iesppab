@@ -114,6 +114,18 @@
       x0 = null;
     });
     programar();
+    const pausa = $("#hero-pausa"), videos = $$("video", hero);
+    if (pausa && videos.length) {
+      let parado = quieto;
+      const aplicar = () => {
+        videos.forEach((v) => { if (parado) v.pause(); else if (v.closest(".activa")) v.play().catch(() => {}); });
+        pausa.classList.toggle("parado", parado);
+        pausa.setAttribute("aria-label", parado ? "Reproducir video" : "Pausar video");
+      };
+      pausa.hidden = false;
+      pausa.addEventListener("click", () => { parado = !parado; aplicar(); });
+      aplicar();
+    }
     if (!quieto) addEventListener("scroll", () => {
       const y = Math.min(scrollY, innerHeight);
       $$(".hero-texto", hero).forEach((t) => { t.style.transform = `translateY(${y * 0.25}px)`; t.style.opacity = 1 - y / (innerHeight * 0.9); });

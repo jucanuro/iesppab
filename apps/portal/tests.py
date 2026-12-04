@@ -1,3 +1,6 @@
+import shutil
+import tempfile
+
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase, override_settings
@@ -5,9 +8,14 @@ from django.test import TestCase, override_settings
 from .models import MensajeContacto, MenuItem, Noticia, Pagina
 
 HOST = "portal.localhost"
+MEDIA = tempfile.mkdtemp(prefix="portal-tests-")
 
 
-@override_settings(PORTAL_HOSTS=[HOST], ALLOWED_HOSTS=[HOST, "testserver", "localhost"])
+def tearDownModule():
+    shutil.rmtree(MEDIA, ignore_errors=True)
+
+
+@override_settings(MEDIA_ROOT=MEDIA, PORTAL_HOSTS=[HOST], ALLOWED_HOSTS=[HOST, "testserver", "localhost"])
 class PortalTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -20,6 +28,9 @@ class PortalTests(TestCase):
         r = self.get("/")
         self.assertContains(r, "Formando docentes con vocación")
         self.assertContains(r, "originalidad.iesp-alfonsobarranteslingan.edu.pe")
+
+    def test_portada_con_video(self):
+        self.assertContains(self.get("/"), "<video")
 
     def test_otro_host_sigue_en_originalidad(self):
         r = self.client.get("/", HTTP_HOST="localhost")

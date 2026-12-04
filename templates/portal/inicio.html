@@ -3,8 +3,8 @@
 {% block body_class %}portada{% endblock %}
 {% block contenido %}
 
-{# ---------- HERO: video o imágenes con Ken Burns, titular animado ---------- #}
-<section class="hero" id="hero" aria-roledescription="carrusel">
+{# ---------- HERO: video limpio a pantalla completa ---------- #}
+<section class="hero{% if diapositivas|length == 1 %} unica{% endif %}" id="hero" aria-roledescription="carrusel">
   {% for d in diapositivas %}
   <div class="hero-slide{% if forloop.first %} activa{% endif %}" data-i="{{ forloop.counter0 }}">
     {% if d.video_src %}
@@ -24,25 +24,33 @@
     </div>
   </div>
   {% endfor %}
-  <div class="hero-garabato" aria-hidden="true">
-    <svg viewBox="0 0 600 600"><path d="M300 60c90 0 170 40 210 120s20 190-40 260-170 110-260 80S60 410 50 320 90 140 160 100s70-40 140-40z"/></svg>
-  </div>
   <div class="cont hero-pie">
-    <div class="hero-indices" role="tablist">
+    <div class="hero-indices" role="tablist"{% if diapositivas|length == 1 %} hidden{% endif %}>
       {% for d in diapositivas %}<button type="button" role="tab" class="{% if forloop.first %}activa{% endif %}" data-ir="{{ forloop.counter0 }}" aria-label="Diapositiva {{ forloop.counter }}"><span>0{{ forloop.counter }}</span><i><b></b></i><em>{{ d.etiqueta }}</em></button>{% endfor %}
     </div>
+    <button class="hero-pausa" type="button" id="hero-pausa" aria-label="Pausar video" hidden></button>
     <a class="scroll-indicador" href="#accesos" aria-label="Bajar"><span></span></a>
   </div>
 </section>
 
-{# ---------- Accesos rápidos flotantes ---------- #}
-<section class="accesos" id="accesos">
-  <div class="cont accesos-grid">
-    <a class="acceso" href="{% url 'portal:pagina' 'admision-2027-i' %}" data-revelar>{% icono "calendario" "ic-acceso" %}<span><b>Admisión 2027-I</b><small>Requisitos y fechas</small></span>{% icono "flecha" "ic-ir" %}</a>
-    <a class="acceso" href="{% url 'portal:pagina' 'programa-de-estudios' %}" data-revelar>{% icono "birrete" "ic-acceso" %}<span><b>Programa de estudios</b><small>Educación Inicial</small></span>{% icono "flecha" "ic-ir" %}</a>
-    <a class="acceso" href="{% url 'portal:pagina' 'mesa-de-partes-virtual' %}" data-revelar>{% icono "archivo" "ic-acceso" %}<span><b>Mesa de partes</b><small>Trámites en línea</small></span>{% icono "flecha" "ic-ir" %}</a>
-    <a class="acceso" href="{% url 'portal:pagina' 'portal-de-transparencia' %}" data-revelar>{% icono "balanza" "ic-acceso" %}<span><b>Transparencia</b><small>Información pública</small></span>{% icono "flecha" "ic-ir" %}</a>
-  </div>
+{# ---------- Accesos: mosaico fotográfico ---------- #}
+<section class="mosaicos" id="accesos">
+  <a class="mosaico" href="{% url 'portal:pagina' 'admision-2027-i' %}">
+    <img src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=700&q=70&auto=format&fit=crop" alt="">
+    <span class="mosaico-txt">{% icono "calendario" "ic-mosaico" %}<b>Admisión 2027-I</b><small>Requisitos y fechas {% icono "flecha" %}</small></span>
+  </a>
+  <a class="mosaico" href="{% url 'portal:pagina' 'programa-de-estudios' %}">
+    <img src="https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=700&q=70&auto=format&fit=crop" alt="">
+    <span class="mosaico-txt">{% icono "birrete" "ic-mosaico" %}<b>Programa de estudios</b><small>Educación Inicial {% icono "flecha" %}</small></span>
+  </a>
+  <a class="mosaico" href="{% url 'portal:pagina' 'mesa-de-partes-virtual' %}">
+    <img src="https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=700&q=70&auto=format&fit=crop" alt="">
+    <span class="mosaico-txt">{% icono "archivo" "ic-mosaico" %}<b>Mesa de partes</b><small>Trámites en línea {% icono "flecha" %}</small></span>
+  </a>
+  <a class="mosaico" href="{% url 'portal:pagina' 'portal-de-transparencia' %}">
+    <img src="https://images.unsplash.com/photo-1497486751825-1233686d5d80?w=700&q=70&auto=format&fit=crop" alt="">
+    <span class="mosaico-txt">{% icono "balanza" "ic-mosaico" %}<b>Transparencia</b><small>Información pública {% icono "flecha" %}</small></span>
+  </a>
 </section>
 
 {# ---------- ¿Por qué estudiar con nosotros? ---------- #}

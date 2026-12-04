@@ -16,9 +16,17 @@
 
   /* Cabecera sólida, barra de progreso y botón subir. */
   const cab = $("#cabecera"), barra = $("#progreso"), subir = $("#subir");
+  let ultimoY = scrollY;
   const enScroll = () => {
     const y = scrollY, max = raiz.scrollHeight - innerHeight;
-    cab.classList.toggle("solida", y > 30 || d.body.classList.contains("menu-abierto"));
+    const abierto = d.body.classList.contains("menu-abierto");
+    cab.classList.toggle("solida", y > 30 || abierto);
+    cab.style.setProperty("--avance", max > 0 ? y / max : 0);
+    // Se esconde al bajar y reaparece al subir.
+    const baja = y > ultimoY + 4, sube = y < ultimoY - 4;
+    if (baja && y > 500 && !abierto && !cab.matches(":hover, :focus-within")) cab.classList.add("oculta");
+    else if (sube || y < 500) cab.classList.remove("oculta");
+    ultimoY = y;
     if (barra) barra.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
     subir.classList.toggle("ver", y > 700);
   };

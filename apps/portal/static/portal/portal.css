@@ -700,7 +700,7 @@ h1,h2,h3,h4{font-family:var(--f-tit);line-height:1.08;margin:0;text-wrap:balance
 .cabecera>.progreso-linea{position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,var(--acento),var(--oro),var(--fuego));transform-origin:0 50%;transform:scaleX(var(--avance,0));opacity:0;transition:opacity .3s}
 .cabecera.solida>.progreso-linea{opacity:1}
 .progreso{display:none}
-.cabecera.oculta{transform:translateY(-100%)}
+
 .cabecera.solida .marca img{width:34px}
 .cabecera.solida .sub{padding-top:8px}
 @media (max-width:1180px){

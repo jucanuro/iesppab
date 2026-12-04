@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.http import HttpResponse
+from django.utils.html import escape
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
@@ -9,7 +11,7 @@ from . import services
 from .exceptions import MensajeInvalidoError
 from .models import (
     Beneficio, CategoriaNoticia, Cifra, Diapositiva, Etapa, FotoGaleria, Hito, Noticia,
-    Pagina, Persona, Plataforma,
+    Pagina, Persona,
 )
 
 
@@ -21,7 +23,6 @@ def inicio(request):
         "cifras": Cifra.objects.all(),
         "galeria": FotoGaleria.objects.filter(visible=True)[:7],
         "noticias": Noticia.objects.filter(publicada=True).select_related("categoria")[:4],
-        "plataformas": Plataforma.objects.filter(visible=True),
     })
 
 
@@ -85,6 +86,30 @@ def noticia(request, slug):
 def buscar(request):
     q = request.GET.get("q", "")
     return render(request, "portal/buscar.html", {"q": q, "resultados": services.buscar(q)})
+
+
+def robots(request):
+    base = f"{request.scheme}://{request.get_host()}"
+    return HttpResponse(
+        f"User-agent: *\nDisallow: /admin/\nDisallow: /buscar/\nSitemap: {base}/sitemap.xml\n",
+        content_type="text/plain",
+    )
+
+
+def sitemap(request):
+    base = f"{request.scheme}://{request.get_host()}"
+    urls = [("/", None), ("/noticias/", None)]
+    urls += [(p.get_absolute_url(), p.actualizado.date()) for p in Pagina.objects.filter(publicada=True)]
+    urls += [(n.get_absolute_url(), n.fecha) for n in Noticia.objects.filter(publicada=True)]
+    cuerpo = "".join(
+        f"<url><loc>{escape(base + u)}</loc>{f'<lastmod>{f.isoformat()}</lastmod>' if f else ''}</url>"
+        for u, f in urls
+    )
+    return HttpResponse(
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{cuerpo}</urlset>',
+        content_type="application/xml",
+    )
 
 
 def no_encontrado(request, exception=None):

@@ -1,6 +1,7 @@
 {% extends "portal/base.html" %}
 {% load portal %}
 {% block title %}Buscar · {{ sitio.nombre }}{% endblock %}
+{% block robots %}noindex,follow{% endblock %}
 {% block contenido %}
 {% include "portal/_cabecera_interior.html" with titulo="Buscar en el sitio" seccion="Búsqueda" icono="buscar" %}
 <div class="cont pagina-grid sin-lateral">

@@ -195,6 +195,11 @@ class MenuItem(models.Model):
     nueva_pestana = models.BooleanField("abrir en pestaña nueva", default=False)
     orden = _orden()
     visible = models.BooleanField(default=True)
+    icono = models.CharField("ícono", max_length=20, choices=ICONOS, blank=True)
+    # Solo para las pestañas principales: tarjeta con foto dentro del menú.
+    descripcion = models.CharField("descripción", max_length=160, blank=True)
+    imagen = models.ImageField(upload_to="portal/menu/", blank=True, validators=[IMAGENES])
+    imagen_url = models.URLField("imagen externa", blank=True)
 
     class Meta:
         ordering = ["orden", "id"]
@@ -219,6 +224,16 @@ class MenuItem(models.Model):
         if self.pagina_id:
             return self.pagina.get_absolute_url()
         return self.url or "#"
+
+    @property
+    def foto(self) -> str:
+        return self.imagen.url if self.imagen else self.imagen_url
+
+    @property
+    def icono_visible(self) -> str:
+        if self.icono:
+            return self.icono
+        return self.pagina.icono if self.pagina_id else "flecha"
 
     @property
     def externo(self) -> bool:
@@ -475,6 +490,27 @@ class Plataforma(models.Model):
         ordering = ["orden", "id"]
         verbose_name = "plataforma"
         verbose_name_plural = "plataformas institucionales"
+
+    def __str__(self):
+        return self.titulo
+
+
+class EnlaceInteres(models.Model):
+    titulo = models.CharField(max_length=60)
+    descripcion = models.CharField("descripción", max_length=80, blank=True)
+    url = models.URLField("URL")
+    logo = models.ImageField(
+        upload_to="portal/enlaces/", blank=True, validators=[IMAGENES],
+        help_text="Logo oficial (PNG con fondo transparente). Si falta se muestra el ícono.",
+    )
+    icono = models.CharField("ícono", max_length=20, choices=ICONOS, default="pantalla")
+    orden = _orden()
+    visible = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["orden", "id"]
+        verbose_name = "enlace de interés"
+        verbose_name_plural = "enlaces de interés"
 
     def __str__(self):
         return self.titulo

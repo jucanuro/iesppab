@@ -1,5 +1,6 @@
 {% extends "portal/base.html" %}
 {% block title %}Página no encontrada · {{ sitio.nombre }}{% endblock %}
+{% block robots %}noindex{% endblock %}
 {% block contenido %}
 {% include "portal/_cabecera_interior.html" with titulo="No encontramos esta página" seccion="Error 404" resumen="Puede que el enlace haya cambiado. Usa el buscador o vuelve al inicio." icono="lupa" %}
 <div class="cont seccion-corta"><a class="btn btn-azul" href="{% url 'portal:inicio' %}">Volver al inicio</a></div>

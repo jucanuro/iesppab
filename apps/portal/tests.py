@@ -32,6 +32,18 @@ class PortalTests(TestCase):
     def test_portada_con_video(self):
         self.assertContains(self.get("/"), "<video")
 
+    def test_seo(self):
+        r = self.get("/")
+        self.assertContains(r, 'rel="canonical" href="http://portal.localhost/"')
+        self.assertContains(r, '"@type": "CollegeOrUniversity"')
+        self.assertContains(self.get("/robots.txt"), "Sitemap: http://portal.localhost/sitemap.xml")
+        self.assertContains(self.get("/sitemap.xml"), "<loc>http://portal.localhost/p/historia/</loc>")
+
+    def test_menu_con_foto_y_enlaces_de_interes(self):
+        r = self.get("/")
+        self.assertContains(r, "sub-foto")
+        self.assertContains(r, "https://www.perueduca.pe/")
+
     def test_otro_host_sigue_en_originalidad(self):
         r = self.client.get("/", HTTP_HOST="localhost")
         self.assertNotContains(r, "Formando docentes con vocación", status_code=r.status_code)

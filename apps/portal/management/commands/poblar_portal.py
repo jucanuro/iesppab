@@ -93,6 +93,41 @@ ICONO = {
     "Convocatorias": "megafono", "Mesa de partes virtual": "archivo", "Portal de transparencia": "balanza",
 }
 
+TARJETAS = {
+    "Nosotros": ("Conoce la institución que forma docentes de Educación Inicial.", "1517486808906-6ca8b3f04846"),
+    "Gestión institucional": ("Procesos académicos, unidades y servicios al estudiante.", "1571260899304-425eee4c7efc"),
+    "Documentos de gestión": ("Reglamentos, planes y proyectos vigentes.", "1523240795612-9a054b0db644"),
+    "De interés": ("Convocatorias, talleres y entorno virtual.", "1531545514256-b1400bc00f31"),
+}
+
+ICONO_MENU = {
+    "Historia": "libro", "Organigrama": "bloques", "Visión y misión": "estrella", "Directorio": "persona",
+    "Mensaje de la directora": "play", "Por qué elegirnos": "medalla",
+    "Programa de estudios": "birrete", "Admisión 2027-I": "calendario", "Matrícula": "documento",
+    "Horario de clases": "reloj", "Horario de docentes": "reloj", "Traslados": "flecha",
+    "Convalidación": "balanza", "Licencias": "documento", "Reincorporación": "persona",
+    "Subsanaciones": "libro", "Titulación": "birrete", "Unidad académica": "libro",
+    "Unidad de investigación e innovación": "lupa", "Unidad de bienestar y empleabilidad": "maletin",
+    "Área de calidad": "medalla", "COES": "persona", "Servicio social": "corazon",
+    "Servicio médico": "corazon", "Servicio psicopedagógico": "bloques",
+    "Reglamento institucional": "balanza", "Proyecto curricular": "libro", "Plan anual de trabajo": "calendario",
+    "Manual de procesos académicos": "documento", "PEI": "estrella", "Bolsa de trabajo": "maletin",
+    "Convocatorias": "megafono", "Talleres": "bloques", "Guías de procesos académicos": "libro",
+    "Convenios": "corazon", "Seguimiento a egresados": "birrete", "Mesa de partes virtual": "archivo",
+    "Plataforma EVA": "pantalla", "Repositorio institucional": "archivo", "Originalidad": "lupa",
+    "Revista": "revista", "Intranet": "persona",
+}
+
+ENLACES = [
+    ("PerúEduca", "Sistema digital para el aprendizaje", "https://www.perueduca.pe/", "pantalla"),
+    ("SIAGIE", "Gestión de la institución educativa", "https://siagie.minedu.gob.pe/", "documento"),
+    ("SíseVe", "Contra la violencia escolar", "https://siseve.pe/", "corazon"),
+    ("UGEL Cajamarca", "Gestión educativa local", "https://www.gob.pe/ugelcajamarca", "ubicacion"),
+    ("UGEL San Pablo", "Gestión educativa local", "https://www.gob.pe/ugelsanpablo", "ubicacion"),
+    ("CONCYTEC", "Ciencia y tecnología", "https://www.gob.pe/concytec", "lupa"),
+    ("Beca 18", "PRONABEC", "https://www.pronabec.gob.pe/beca-18/", "birrete"),
+]
+
 DOCS_GESTION = ["Reglamento institucional", "Proyecto curricular", "Plan anual de trabajo",
                 "Manual de procesos académicos", "PEI"]
 
@@ -137,7 +172,8 @@ class Command(BaseCommand):
     def handle(self, *args, reiniciar=False, **kw):
         if reiniciar:
             for modelo in (m.MenuItem, m.Documento, m.Pagina, m.Diapositiva, m.Noticia, m.CategoriaNoticia,
-                           m.FotoGaleria, m.Persona, m.Cifra, m.Beneficio, m.Etapa, m.Plataforma, m.Hito):
+                           m.FotoGaleria, m.Persona, m.Cifra, m.Beneficio, m.Etapa, m.Plataforma, m.Hito,
+                           m.EnlaceInteres):
                 modelo.objects.all().delete()
         orig = settings.PORTAL_URL_ORIGINALIDAD
         enlaces = {
@@ -163,7 +199,29 @@ class Command(BaseCommand):
         else:
             self._menu(enlaces)
         self._portada(orig, enlaces)
+        self._decorar_menu()
+        self._enlaces()
         self.stdout.write(self.style.SUCCESS("Portal cargado."))
+
+    def _decorar_menu(self):
+        """Foto, texto e íconos del menú; no pisa lo ya definido."""
+        for it in m.MenuItem.objects.filter(ubicacion="principal"):
+            cambios = []
+            if it.padre_id is None and it.titulo in TARJETAS and not it.foto and not it.descripcion:
+                it.descripcion, foto = TARJETAS[it.titulo]
+                it.imagen_url = U.format(foto)
+                cambios += ["descripcion", "imagen_url"]
+            if not it.icono and it.titulo in ICONO_MENU:
+                it.icono = ICONO_MENU[it.titulo]
+                cambios.append("icono")
+            if cambios:
+                it.save(update_fields=cambios)
+
+    def _enlaces(self):
+        if m.EnlaceInteres.objects.exists():
+            return
+        for i, (t, d, u, ic) in enumerate(ENLACES):
+            m.EnlaceInteres.objects.create(titulo=t, descripcion=d, url=u, icono=ic, orden=i)
 
     # --- menú y páginas -------------------------------------------------------
     def _pagina(self, titulo, seccion):
@@ -237,11 +295,11 @@ class Command(BaseCommand):
                 m.Beneficio.objects.create(titulo=t, texto=x, icono=ic, orden=i)
         if not m.Etapa.objects.exists():
             for i, (t, x, ic, img) in enumerate([
-                ("Postula", "Inscríbete en el proceso de admisión 2027-I y da el primer paso hacia tu vocación.", "calendario", "1509062522246-3755977927d7"),
-                ("Fórmate", "Programa de Educación Inicial con docentes especializados y Proyectos Integradores Anuales.", "libro", "1503676260728-1c00da094a0b"),
-                ("Practica", "Desde el I ciclo en instituciones educativas de la provincia, por convenio con la UGEL San Miguel.", "bloques", "1587654780291-39c9404d746b"),
-                ("Investiga", "Sustenta tu PIA y publica en el repositorio institucional.", "lupa", "1456513080510-7bf3a84b82f8"),
-                ("Titúlate", "Egresa como docente de Educación Inicial listo para transformar la primera infancia.", "birrete", "1523050854058-8df90110c9f1"),
+                ("Postula", "Inscríbete en el proceso de admisión 2027-I y da el primer paso hacia tu vocación.", "calendario", "1596495578065-6e0763fa1178"),
+                ("Fórmate", "Programa de Educación Inicial con docentes especializados y Proyectos Integradores Anuales.", "libro", "1571260899304-425eee4c7efc"),
+                ("Practica", "Desde el I ciclo en instituciones educativas de la provincia, por convenio con la UGEL San Miguel.", "bloques", "1531545514256-b1400bc00f31"),
+                ("Investiga", "Sustenta tu PIA y publica en el repositorio institucional.", "lupa", "1523240795612-9a054b0db644"),
+                ("Titúlate", "Egresa como docente de Educación Inicial listo para transformar la primera infancia.", "birrete", "1541339907198-e08756dedf3f"),
             ]):
                 m.Etapa.objects.create(titulo=t, texto=x, icono=ic, imagen_url=U.format(img), orden=i)
         if not m.Cifra.objects.exists():
@@ -255,7 +313,7 @@ class Command(BaseCommand):
                 ("Aulas de formación", "1580582932707-520aed937b7b"), ("Biblioteca", "1521587760476-6c12a4b040da"),
                 ("Laboratorio de cómputo", "1517694712202-14dd9538aa97"),
                 ("Sala de psicomotricidad", "1587654780291-39c9404d746b"), ("Auditorio", "1475721027785-f74eccf877e2"),
-                ("Áreas de práctica", "1503454537195-1dcabb73ffb9"), ("Patio institucional", "1497486751825-1233686d5d80"),
+                ("Áreas de práctica", "1543269865-cbf427effbad"), ("Patio institucional", "1517486808906-6ca8b3f04846"),
             ]):
                 m.FotoGaleria.objects.create(titulo=t, imagen_url=U.format(img), grande=i == 0, orden=i,
                                              descripcion="Foto referencial: reemplazar por fotografía real")
@@ -308,7 +366,7 @@ class Command(BaseCommand):
                  "1544531586-fde5298cdd40"),
                 (date(2025, 12, 23), "Investigación", "Proyecto Integrador Anual",
                  "Fortalecimiento de la inteligencia emocional y del proceso enseñanza-aprendizaje de niños y niñas de 3, 4 y 5 años.",
-                 "1503454537195-1dcabb73ffb9"),
+                 "1523240795612-9a054b0db644"),
             ]:
                 m.Noticia.objects.create(titulo=t, categoria=cats[c], fecha=f, resumen=r, contenido=f"<p>{r}</p>",
                                          imagen_url=U.format(img))

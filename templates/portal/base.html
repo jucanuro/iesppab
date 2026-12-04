@@ -3,10 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0a1a44">
-<title>{% block title %}{{ sitio.nombre }}{% endblock %}</title>
-<meta name="description" content="{% block descripcion %}{{ sitio.subtitulo }} · Educación Inicial · San Miguel, Cajamarca{% endblock %}">
-<link rel="icon" href="{% if sitio.logo %}{{ sitio.logo.url }}{% else %}{% static 'img/logo-iesppabl.png' %}{% endif %}">
+<meta name="theme-color" content="#1f66f2">
+<title>{% block title %}IESPP Alfonso Barrantes Lingán · Formación docente en Educación Inicial · San Miguel, Cajamarca{% endblock %}</title>
+<meta name="description" content="{% block descripcion %}Instituto de Educación Superior Pedagógico Público en San Miguel, Cajamarca. Estudia para ser docente de Educación Inicial: admisión, programa de estudios, prácticas y trámites.{% endblock %}">
+<meta name="robots" content="{% block robots %}{% if request.es_portal %}index,follow{% else %}noindex{% endif %}{% endblock %}">
+<link rel="canonical" href="{{ url_canonica }}">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_PE">
+<meta property="og:site_name" content="{{ sitio.nombre }}">
+<meta property="og:title" content="{% block og_titulo %}{{ sitio.nombre }}{% endblock %}">
+<meta property="og:description" content="Formación de docentes de Educación Inicial en San Miguel, Cajamarca.">
+<meta property="og:url" content="{{ url_canonica }}">
+<meta property="og:image" content="{{ url_base }}{% static 'portal/compartir.jpg' %}">
+<meta name="twitter:card" content="summary_large_image">
+{% if request.es_portal %}<script type="application/ld+json">{{ ld_json }}</script>{% endif %}
+<link rel="icon" href="{% if sitio.logo %}{{ sitio.logo.url }}{% else %}{% static 'portal/logo.png' %}{% endif %}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{% static 'portal/portal.css' %}">
@@ -16,45 +27,51 @@
 <a class="saltar" href="#contenido">Saltar al contenido</a>
 <div class="progreso" aria-hidden="true"><span id="progreso"></span></div>
 
-<div class="topbar">
-  <div class="cont topbar-in">
-    <span class="topbar-dato">{% icono "telefono" %} {{ sitio.telefono }}</span>
-    <span class="topbar-dato ocultar-movil">{% icono "reloj" %} {{ sitio.horario }}</span>
-    <nav class="topbar-nav" aria-label="Plataformas">
-      {% for n in menu_superior %}<a href="{{ n.item.enlace }}"{% if n.item.nueva_pestana %} target="_blank" rel="noopener"{% endif %}>{{ n.item.titulo }}</a>{% endfor %}
-    </nav>
-  </div>
-</div>
-
 <header class="cabecera" id="cabecera">
-  <div class="cont cabecera-in">
-    <a class="marca" href="{% url 'portal:inicio' %}" aria-label="Inicio">
-      <img src="{% if sitio.logo %}{{ sitio.logo.url }}{% else %}{% static 'img/logo-iesppabl.png' %}{% endif %}" alt="" width="44" height="57">
-      <span><b>IESPP Alfonso<br>Barrantes Lingán</b><small>San Miguel · Cajamarca</small></span>
+  <div class="cont">
+  <div class="barra">
+    <a class="marca" href="{% url 'portal:inicio' %}" aria-label="{{ sitio.nombre }}, inicio">
+      <img src="{% if sitio.logo %}{{ sitio.logo.url }}{% else %}{% static 'portal/logo.png' %}{% endif %}" alt="Insignia del {{ sitio.nombre }}" width="42" height="62">
+      <span><b>Alfonso Barrantes Lingán</b><small>IESPP · San Miguel</small></span>
     </a>
     <nav class="menu" id="menu" aria-label="Menú principal">
+      <div class="menu-lista">
       {% for n in menu %}
-      <div class="menu-item{% if n.hijos %} tiene-sub{% endif %}">
+      <div class="menu-item{% if n.hijos %} tiene-sub{% endif %}" style="--i:{{ forloop.counter0 }}">
         <a class="menu-tab" href="{{ n.item.enlace }}"{% if n.hijos %} aria-haspopup="true"{% endif %}>{{ n.item.titulo }}{% if n.hijos %}<i class="flechita" aria-hidden="true"></i>{% endif %}</a>
         {% if n.hijos %}
-        <div class="sub{% if n.mega %} mega{% endif %}" style="--cols:{{ n.hijos|length }}">
-          {% if n.mega %}
-            {% for c in n.hijos %}<div class="sub-col"><h6>{{ c.item.titulo }}</h6>
-              {% for h in c.hijos %}<a href="{{ h.item.enlace }}"{% if h.item.externo %} target="_blank" rel="noopener"{% endif %}>{{ h.item.titulo }}{% if h.item.externo %} {% icono "externo" "ic-mini" %}{% endif %}</a>{% endfor %}
-            </div>{% endfor %}
-          {% else %}
-            {% for h in n.hijos %}<a href="{{ h.item.enlace }}"{% if h.item.externo %} target="_blank" rel="noopener"{% endif %}>{{ h.item.titulo }}</a>{% endfor %}
-          {% endif %}
+        <div class="sub{% if n.mega %} mega{% endif %}">
+          <div class="sub-caja">
+            <div class="sub-foto"{% if n.item.foto %} style="background-image:url('{{ n.item.foto }}')"{% endif %}>
+              <b>{{ n.item.titulo }}</b>{% if n.item.descripcion %}<p>{{ n.item.descripcion }}</p>{% endif %}
+            </div>
+            <div class="sub-cols">
+              {% if n.mega %}{% for c in n.hijos %}<div class="sub-col"><h6>{{ c.item.titulo }}</h6>
+                {% for h in c.hijos %}{% include "portal/_enlace_menu.html" %}{% endfor %}</div>{% endfor %}
+              {% else %}<div class="sub-col sub-col-doble">{% for h in n.hijos %}{% include "portal/_enlace_menu.html" %}{% endfor %}</div>{% endif %}
+            </div>
+          </div>
         </div>
         {% endif %}
       </div>
       {% endfor %}
+      </div>
+      <div class="menu-pie">
+        {% for p in plataformas %}<a href="{{ p.url }}">{% icono p.icono %}<span>{{ p.titulo }}</span></a>{% endfor %}
+      </div>
     </nav>
     <div class="acciones">
       <button class="btn-redondo" type="button" data-abrir="buscador" aria-label="Buscar">{% icono "buscar" %}</button>
-      <a class="btn btn-oro btn-originalidad" href="{{ url_originalidad }}" target="_blank" rel="noopener" aria-label="Ir a Originalidad">{% icono "lupa" %} <span>Originalidad</span></a>
-      <button class="btn-redondo hamburguesa" type="button" id="hamburguesa" aria-label="Abrir menú" aria-expanded="false">{% icono "menu" %}</button>
+      <div class="apps">
+        <button class="btn-redondo" type="button" aria-label="Plataformas" aria-haspopup="true">{% icono "rejilla" %}</button>
+        <div class="apps-panel"><h6>Plataformas</h6>
+          {% for p in plataformas %}<a href="{{ p.url }}"{% if p.url|slice:":4" == "http" %} target="_blank" rel="noopener"{% endif %}><i class="tono-{% cycle 'a' 'b' 'c' 'd' 'e' %}">{% icono p.icono %}</i>{{ p.titulo }}</a>{% endfor %}
+        </div>
+      </div>
+      <a class="btn btn-azul btn-originalidad" href="{{ url_originalidad }}" target="_blank" rel="noopener" aria-label="Ir a Originalidad">{% icono "lupa" %} <span>Originalidad</span></a>
+      <button class="btn-redondo hamburguesa" type="button" id="hamburguesa" aria-label="Abrir menú" aria-expanded="false">{% icono "menu" "ic ic-abrir" %}{% icono "cerrar" "ic ic-cerrar" %}</button>
     </div>
+  </div>
   </div>
 </header>
 
@@ -63,11 +80,27 @@
 {% block contenido %}{% endblock %}
 </main>
 
+{% if enlaces_interes %}
+<section class="enlaces" aria-labelledby="t-enlaces">
+  <div class="cont">
+    <h2 class="eyebrow eyebrow-luz" id="t-enlaces">Enlaces de interés</h2>
+    <div class="enlaces-grid">
+      {% for e in enlaces_interes %}
+      <a class="enlace" href="{{ e.url }}" target="_blank" rel="noopener" data-revelar style="--d:{{ forloop.counter0 }}">
+        <span class="enlace-ic">{% if e.logo %}<img src="{{ e.logo.url }}" alt="" loading="lazy">{% else %}{% icono e.icono %}{% endif %}</span>
+        <b>{{ e.titulo }}</b><small>{{ e.descripcion }}</small>
+        {% icono "externo" "enlace-ir" %}
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
 <footer class="pie">
-  <div class="pie-ola" aria-hidden="true"><svg viewBox="0 0 1440 80" preserveAspectRatio="none"><path d="M0 40c240 40 480 40 720 0s480-40 720 0v40H0z"/></svg></div>
   <div class="cont pie-grid">
     <div class="pie-marca">
-      <img src="{% if sitio.logo %}{{ sitio.logo.url }}{% else %}{% static 'img/logo-iesppabl.png' %}{% endif %}" alt="" width="54" height="70">
+      <img src="{% if sitio.logo %}{{ sitio.logo.url }}{% else %}{% static 'portal/logo.png' %}{% endif %}" alt="" width="54" height="70">
       <p><b>{{ sitio.nombre }}</b><br>{{ sitio.subtitulo }}</p>
       <div class="redes">
         {% if sitio.facebook %}<a href="{{ sitio.facebook }}" target="_blank" rel="noopener" aria-label="Facebook">{% icono "facebook" %}</a>{% endif %}
@@ -127,6 +160,14 @@
   <figure class="visor-fig"><img alt=""><figcaption></figcaption></figure>
   <button class="visor-nav sig" type="button" aria-label="Siguiente">{% icono "chevron" %}</button>
 </div>
+
+<nav class="muelle" aria-label="Accesos rápidos">
+  <a href="{% url 'portal:inicio' %}">{% icono "inicio" %}<span>Inicio</span></a>
+  <a href="{% url 'portal:pagina' 'admision-2027-i' %}">{% icono "calendario" %}<span>Admisión</span></a>
+  <a class="centro" href="{{ url_originalidad }}" target="_blank" rel="noopener">{% icono "lupa" %}<span>Originalidad</span></a>
+  <a href="{% url 'portal:pagina' 'mesa-de-partes-virtual' %}">{% icono "archivo" %}<span>Trámites</span></a>
+  <button type="button" id="muelle-menu">{% icono "menu" %}<span>Menú</span></button>
+</nav>
 
 <button class="subir" id="subir" type="button" aria-label="Volver arriba">{% icono "subir" %}</button>
 {% if sitio.whatsapp %}<a class="wsp" href="https://wa.me/{{ sitio.whatsapp }}" target="_blank" rel="noopener" aria-label="WhatsApp">{% icono "whatsapp" %}</a>{% endif %}

@@ -5,7 +5,7 @@ from django.urls import path, reverse
 from django.utils.html import format_html
 
 from .models import (
-    Beneficio, CategoriaNoticia, Cifra, ConfiguracionSitio, Diapositiva, Documento, Etapa,
+    Beneficio, CategoriaNoticia, Cifra, ConfiguracionSitio, Diapositiva, Documento, EnlaceInteres, Etapa,
     FotoGaleria, Hito, MensajeContacto, MenuItem, Noticia, Pagina, Persona, Plataforma,
 )
 
@@ -37,7 +37,7 @@ class SubmenuInline(admin.TabularInline):
     model = MenuItem
     fk_name = "padre"
     extra = 0
-    fields = ("titulo", "es_columna", "pagina", "url", "nueva_pestana", "orden", "visible")
+    fields = ("titulo", "es_columna", "icono", "pagina", "url", "nueva_pestana", "orden", "visible")
     autocomplete_fields = ("pagina",)
     verbose_name = "subelemento"
     verbose_name_plural = "subelementos (columnas o enlaces)"
@@ -138,6 +138,7 @@ for modelo, campos in (
     (Etapa, ("titulo", "icono", "orden")),
     (Plataforma, ("titulo", "url", "orden", "visible")),
     (Hito, ("anio", "titulo", "orden")),
+    (EnlaceInteres, ("titulo", "url", "orden", "visible")),
 ):
     admin.site.register(modelo, type(f"{modelo.__name__}Admin", (admin.ModelAdmin,), {
         "list_display": campos,

@@ -35,10 +35,14 @@
     ham.classList.toggle("x", ab);
     enScroll();
   });
+  const muelle = $("#muelle-menu");
+  muelle && muelle.addEventListener("click", () => ham.click());
   $$(".menu-item.tiene-sub > .menu-tab").forEach((a) => a.addEventListener("click", (e) => {
-    if (!matchMedia("(max-width:1024px)").matches) return;
+    if (!matchMedia("(max-width:1180px)").matches) return;
     e.preventDefault();
-    a.parentElement.classList.toggle("abierto");
+    const ya = a.parentElement.classList.contains("abierto");
+    $$(".menu-item.abierto").forEach((x) => x.classList.remove("abierto"));
+    a.parentElement.classList.toggle("abierto", !ya);
   }));
 
   /* Revelado al entrar en pantalla. */

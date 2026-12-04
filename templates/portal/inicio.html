@@ -36,19 +36,19 @@
 {# ---------- Accesos: mosaico fotográfico ---------- #}
 <section class="mosaicos" id="accesos">
   <a class="mosaico" href="{% url 'portal:pagina' 'admision-2027-i' %}">
-    <img src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=700&q=70&auto=format&fit=crop" alt="">
+    <img src="https://images.unsplash.com/photo-1571260899304-425eee4c7efc?w=700&q=70&auto=format&fit=crop" alt="">
     <span class="mosaico-txt">{% icono "calendario" "ic-mosaico" %}<b>Admisión 2027-I</b><small>Requisitos y fechas {% icono "flecha" %}</small></span>
   </a>
   <a class="mosaico" href="{% url 'portal:pagina' 'programa-de-estudios' %}">
-    <img src="https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=700&q=70&auto=format&fit=crop" alt="">
+    <img src="https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=700&q=70&auto=format&fit=crop" alt="">
     <span class="mosaico-txt">{% icono "birrete" "ic-mosaico" %}<b>Programa de estudios</b><small>Educación Inicial {% icono "flecha" %}</small></span>
   </a>
   <a class="mosaico" href="{% url 'portal:pagina' 'mesa-de-partes-virtual' %}">
-    <img src="https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=700&q=70&auto=format&fit=crop" alt="">
+    <img src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=700&q=70&auto=format&fit=crop" alt="">
     <span class="mosaico-txt">{% icono "archivo" "ic-mosaico" %}<b>Mesa de partes</b><small>Trámites en línea {% icono "flecha" %}</small></span>
   </a>
   <a class="mosaico" href="{% url 'portal:pagina' 'portal-de-transparencia' %}">
-    <img src="https://images.unsplash.com/photo-1497486751825-1233686d5d80?w=700&q=70&auto=format&fit=crop" alt="">
+    <img src="https://images.unsplash.com/photo-1531545514256-b1400bc00f31?w=700&q=70&auto=format&fit=crop" alt="">
     <span class="mosaico-txt">{% icono "balanza" "ic-mosaico" %}<b>Transparencia</b><small>Información pública {% icono "flecha" %}</small></span>
   </a>
 </section>
@@ -145,21 +145,22 @@
   </div>
 </section>
 
-{# ---------- Plataformas: tarjetas con brillo ---------- #}
+{# ---------- Plataformas: mosaico claro ---------- #}
 {% if plataformas %}
 <section class="plataformas">
   <div class="cont">
     <header class="sec-cab" data-revelar>
-      <span class="eyebrow eyebrow-luz">Entorno virtual</span>
-      <h2>Plataformas <span class="subraya subraya-oro">institucionales</span></h2>
-      <p>Accesos digitales para toda la comunidad educativa.</p>
+      <span class="eyebrow">Entorno virtual</span>
+      <h2>Tu aula también está <span class="subraya">en línea</span></h2>
+      <p>Plataformas para estudiar, investigar y hacer trámites.</p>
     </header>
     <div class="plat-grid">
       {% for p in plataformas %}
-      <a class="plat foco" href="{{ p.url }}" data-revelar style="--d:{{ forloop.counter0 }}"{% if p.url|slice:":4" == "http" %} target="_blank" rel="noopener"{% endif %}>
+      <a class="plat tono-{% cycle 'a' 'b' 'c' 'd' 'e' %}{% if forloop.first %} plat-grande{% endif %}" href="{{ p.url }}" data-revelar style="--d:{{ forloop.counter0 }}"{% if p.url|slice:":4" == "http" %} target="_blank" rel="noopener"{% endif %}>
         <span class="plat-ic">{% icono p.icono %}</span>
-        <b>{{ p.titulo }}</b><small>{{ p.descripcion }}</small>
+        <span class="plat-txt"><b>{{ p.titulo }}</b><small>{{ p.descripcion }}</small></span>
         <span class="plat-ir">{% icono "flecha" %}</span>
+        <span class="plat-marca" aria-hidden="true">{% icono p.icono %}</span>
       </a>
       {% endfor %}
     </div>

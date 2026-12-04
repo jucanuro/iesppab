@@ -45,6 +45,44 @@
     a.parentElement.classList.toggle("abierto", !ya);
   }));
 
+  /* Indicador que se desliza bajo la pestaña activa del menú. */
+  const lista = $(".menu-lista"), ind = $(".menu-indicador");
+  if (lista && ind) {
+    const mover = (tab) => {
+      if (matchMedia("(max-width:1180px)").matches) return;
+      const r = tab.getBoundingClientRect(), b = (ind.offsetParent || lista).getBoundingClientRect();
+      ind.style.width = r.width + "px";
+      ind.style.transform = `translateX(${r.left - b.left}px)`;
+      ind.classList.add("ver");
+    };
+    $$(".menu-tab", lista).forEach((t) => {
+      t.addEventListener("pointerenter", () => mover(t));
+      t.addEventListener("focus", () => mover(t));
+    });
+    lista.addEventListener("pointerleave", () => ind.classList.remove("ver"));
+  }
+
+  /* Razones: el panel señalado se expande. */
+  $$(".razon").forEach((r) => {
+    const act = () => { $$(".razon").forEach((x) => x.classList.toggle("activa", x === r)); };
+    r.addEventListener("pointerenter", act); r.addEventListener("focus", act); r.addEventListener("click", act);
+  });
+
+  /* Anillos de porcentaje. */
+  const anillos = $$(".anillo");
+  const llenar = (a) => {
+    const p = a.dataset.porcentaje;
+    const c = $(".anillo-valor", a);
+    c.style.strokeDashoffset = p !== undefined ? 100 - +p : 0;
+    a.classList.add("lleno");
+  };
+  if ("IntersectionObserver" in window && !quieto) {
+    const ioA = new IntersectionObserver((ents) => ents.forEach((en) => {
+      if (en.isIntersecting) { setTimeout(() => llenar(en.target), 200); ioA.unobserve(en.target); }
+    }), { threshold: 0.5 });
+    anillos.forEach((a) => ioA.observe(a));
+  } else anillos.forEach(llenar);
+
   /* Revelado al entrar en pantalla. */
   if ("IntersectionObserver" in window && !quieto) {
     const io = new IntersectionObserver((ents) => ents.forEach((en) => {
@@ -57,7 +95,7 @@
 
   /* Contadores. */
   const contar = (el) => {
-    const fin = +el.dataset.contar, t0 = performance.now(), dur = 1600;
+    const fin = +el.dataset.contar, t0 = performance.now(), dur = 1800;
     const paso = (t) => {
       const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 4);
       el.textContent = Math.round(fin * e).toLocaleString("es-PE");

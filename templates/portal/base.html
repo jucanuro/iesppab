@@ -36,8 +36,9 @@
     </a>
     <nav class="menu" id="menu" aria-label="Menú principal">
       <div class="menu-lista">
+      <span class="menu-indicador" aria-hidden="true"></span>
       {% for n in menu %}
-      <div class="menu-item{% if n.hijos %} tiene-sub{% endif %}" style="--i:{{ forloop.counter0 }}">
+      <div class="menu-item{% if n.item.url == '/' %} es-inicio{% endif %}{% if n.hijos %} tiene-sub{% endif %}" style="--i:{{ forloop.counter0 }}">
         <a class="menu-tab" href="{{ n.item.enlace }}"{% if n.hijos %} aria-haspopup="true"{% endif %}>{{ n.item.titulo }}{% if n.hijos %}<i class="flechita" aria-hidden="true"></i>{% endif %}</a>
         {% if n.hijos %}
         <div class="sub{% if n.mega %} mega{% endif %}">

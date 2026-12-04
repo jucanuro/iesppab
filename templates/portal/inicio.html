@@ -59,15 +59,21 @@
     <header class="sec-cab" data-revelar>
       <span class="eyebrow">Educación Inicial</span>
       <h2>¿Por qué estudiar <span class="subraya">con nosotros?</span></h2>
-      <p>Una formación moderna, práctica e innovadora centrada en el desarrollo infantil integral.</p>
+      <p>Una formación moderna y práctica para quienes quieren educar en la primera infancia. Explora cada razón.</p>
     </header>
-    <div class="beneficios">
+    <div class="razones" id="razones">
       {% for b in beneficios %}
-      <article class="beneficio foco" data-revelar style="--d:{{ forloop.counter0 }}">
-        <div class="beneficio-ic">{% icono b.icono %}</div>
-        <h3>{{ b.titulo }}</h3>
-        <p>{{ b.texto }}</p>
-        <span class="beneficio-n" aria-hidden="true">{{ forloop.counter }}</span>
+      <article class="razon{% if forloop.first %} activa{% endif %}" tabindex="0" style="--foto:url('{{ b.foto }}')">
+        <div class="razon-fondo" aria-hidden="true"></div>
+        <span class="razon-n">0{{ forloop.counter }}</span>
+        <div class="razon-cuerpo">
+          <span class="razon-ic">{% icono b.icono %}</span>
+          <div class="razon-txt">
+            <h3>{{ b.titulo }}</h3>
+            {% if b.dato %}<span class="razon-dato">{{ b.dato }}</span>{% endif %}
+            <p>{{ b.texto }}</p>
+          </div>
+        </div>
       </article>
       {% endfor %}
     </div>
@@ -98,16 +104,26 @@
 </section>
 {% endif %}
 
-{# ---------- Cifras ---------- #}
+{# ---------- Cifras: anillos animados ---------- #}
 {% if cifras %}
-<section class="cifras">
-  <div class="cont cifras-grid">
+<section class="cifras" id="cifras">
+  <div class="cifras-luz" aria-hidden="true"></div>
+  <div class="cont">
+    <header class="sec-cab" data-revelar><span class="eyebrow eyebrow-luz">En cifras</span><h2>Lo que nos <span class="subraya subraya-oro">respalda</span></h2></header>
+    <div class="cifras-grid">
     {% for c in cifras %}
     <div class="cifra" data-revelar style="--d:{{ forloop.counter0 }}">
-      <b><span>{{ c.prefijo }}</span><span data-contar="{{ c.valor }}">{{ c.valor }}</span><span class="suf">{{ c.sufijo }}</span></b>
+      <div class="anillo"{% if c.sufijo == "%" %} data-porcentaje="{{ c.valor }}"{% endif %}>
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="anillo-base" cx="60" cy="60" r="52"/>
+          <circle class="anillo-valor{% if c.sufijo != '%' %} decorativo{% endif %}" cx="60" cy="60" r="52" pathLength="100"/>
+        </svg>
+        <b><span>{{ c.prefijo }}</span><span data-contar="{{ c.valor }}">{{ c.valor }}</span><span class="suf">{{ c.sufijo }}</span></b>
+      </div>
       <p>{{ c.etiqueta }}</p>
     </div>
     {% endfor %}
+    </div>
   </div>
 </section>
 {% endif %}

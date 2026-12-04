@@ -444,7 +444,14 @@ class Beneficio(models.Model):
     titulo = models.CharField(max_length=80)
     texto = models.CharField(max_length=250)
     icono = models.CharField(max_length=20, choices=ICONOS, default="estrella")
+    dato = models.CharField(max_length=30, blank=True, help_text="Dato breve destacado, p. ej. «Desde el I ciclo».")
+    imagen = models.ImageField(upload_to="portal/beneficios/", blank=True, validators=[IMAGENES])
+    imagen_url = models.URLField(blank=True)
     orden = _orden()
+
+    @property
+    def foto(self) -> str:
+        return self.imagen.url if self.imagen else self.imagen_url
 
     class Meta:
         ordering = ["orden", "id"]

@@ -287,12 +287,12 @@ class Command(BaseCommand):
                     campo.save(nombre, File(f), save=False)
             d.save()
         if not m.Beneficio.objects.exists():
-            for i, (t, x, ic) in enumerate([
-                ("Formación de calidad", "Desarrolla las competencias para educar, orientar y acompañar a los niños en sus primeros años.", "birrete"),
-                ("Experiencia práctica", "Prácticas pre-profesionales desde el I ciclo por convenio con la UGEL San Miguel.", "bloques"),
-                ("Incentivos al mérito", "50 % de beca al primer puesto de cada ciclo y 100 % al puntaje más alto de todos los ciclos.", "medalla"),
+            for i, (t, x, ic, dato, foto) in enumerate([
+                ("Formación de calidad", "Desarrolla las competencias para educar, orientar y acompañar a la primera infancia con docentes especializados.", "birrete", "Educación Inicial", "1524178232363-1fb2b075b655"),
+                ("Experiencia práctica", "Prácticas pre-profesionales en instituciones educativas de la provincia, por convenio con la UGEL San Miguel.", "bloques", "Desde el I ciclo", "1531545514256-b1400bc00f31"),
+                ("Incentivos al mérito", "50 % de beca al primer puesto de cada ciclo y 100 % al puntaje más alto de todos los ciclos.", "medalla", "Becas 50 % y 100 %", "1596495578065-6e0763fa1178"),
             ]):
-                m.Beneficio.objects.create(titulo=t, texto=x, icono=ic, orden=i)
+                m.Beneficio.objects.create(titulo=t, texto=x, icono=ic, dato=dato, imagen_url=U.format(foto), orden=i)
         if not m.Etapa.objects.exists():
             for i, (t, x, ic, img) in enumerate([
                 ("Postula", "Inscríbete en el proceso de admisión 2027-I y da el primer paso hacia tu vocación.", "calendario", "1596495578065-6e0763fa1178"),

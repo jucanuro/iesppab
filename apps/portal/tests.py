@@ -44,6 +44,11 @@ class PortalTests(TestCase):
         self.assertContains(r, "sub-foto")
         self.assertContains(r, "https://www.perueduca.pe/")
 
+    def test_razones_y_anillos(self):
+        r = self.get("/")
+        self.assertContains(r, 'class="razon activa"')
+        self.assertContains(r, 'data-porcentaje="50"')
+
     def test_otro_host_sigue_en_originalidad(self):
         r = self.client.get("/", HTTP_HOST="localhost")
         self.assertNotContains(r, "Formando docentes con vocación", status_code=r.status_code)

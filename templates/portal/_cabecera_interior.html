@@ -1,0 +1,9 @@
+{% load portal %}<section class="pcab">
+  <div class="pcab-fondo" aria-hidden="true"></div>
+  <div class="cont pcab-in">
+    <nav class="migas" aria-label="Ruta"><a href="{% url 'portal:inicio' %}">Inicio</a>{% if seccion %} {% icono "chevron" "ic-mini" %} <span>{{ seccion }}</span>{% endif %}</nav>
+    <h1 class="titular" data-palabras>{{ titulo }}</h1>
+    {% if resumen %}<p>{{ resumen }}</p>{% endif %}
+  </div>
+  {% if icono %}<div class="pcab-ic" aria-hidden="true">{% icono icono %}</div>{% endif %}
+</section>

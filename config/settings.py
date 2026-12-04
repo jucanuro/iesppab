@@ -119,6 +119,8 @@ INSTALLED_APPS = [
     "apps.manual",
     # Votación Miss y Mister del aniversario (temporal, subdominio propio).
     "apps.aniversario",
+    # Sitio web institucional (dominio principal), administrable desde /admin/.
+    "apps.portal",
 ]
 
 
@@ -130,6 +132,8 @@ MIDDLEWARE = [
     # Solo actúa si el host es ANIVERSARIO_HOST: le asigna su propio urlconf.
     # Para cualquier otro host (originalidad) no hace nada.
     "apps.aniversario.middleware.HostUrlconfMiddleware",
+    # Igual para el dominio principal: sirve el sitio web institucional.
+    "apps.portal.middleware.PortalHostMiddleware",
     # Sirve los estáticos ya recogidos por collectstatic sin depender de
     # DEBUG ni de un servidor web aparte (útil detrás del túnel Cloudflare).
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -165,6 +169,26 @@ if ANIVERSARIO_HOST:
     )
     if _origen_aniversario not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(_origen_aniversario)
+# --- Portal (sitio web institucional) ---------------------------------------
+# Hosts que sirven el portal en vez de originalidad. En producción el dominio
+# raíz y www; PORTAL_HOSTS= (vacío) lo apaga. En local: p. ej. portal.localhost
+# (o /sitio/ con DEBUG).
+PORTAL_HOSTS = env_list(
+    "PORTAL_HOSTS",
+    "iesp-alfonsobarranteslingan.edu.pe,www.iesp-alfonsobarranteslingan.edu.pe"
+    if IS_PRODUCTION else "",
+)
+PORTAL_HOSTS = [h.strip().lower() for h in PORTAL_HOSTS if h.strip()]
+for _h in PORTAL_HOSTS:
+    if _h not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_h)
+    _o = f"https://{_h}" if IS_PRODUCTION else f"http://{_h}:8000"
+    if _o not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_o)
+PORTAL_URL_ORIGINALIDAD = os.getenv(
+    "PORTAL_URL_ORIGINALIDAD", "https://originalidad.iesp-alfonsobarranteslingan.edu.pe"
+)
+
 # Desde qué REMOTE_ADDR se creen X-Real-IP / X-Forwarded-For (Nginx local).
 ANIVERSARIO_PROXIES_CONFIANZA = env_list(
     "ANIVERSARIO_PROXIES_CONFIANZA",
@@ -219,6 +243,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.core.context_processors.institution_status",
+                "apps.portal.context_processors.portal",
                 "apps.documents.context_processors.pending_authorizations",
             ],
         },

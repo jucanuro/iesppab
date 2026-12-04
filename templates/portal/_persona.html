@@ -1,0 +1,5 @@
+<article class="persona" data-revelar style="--d:{{ forloop.counter0 }}">
+  <div class="persona-foto">{% if p.foto %}<img src="{{ p.foto.url }}" alt="Foto de {{ p.nombre }}" loading="lazy">{% else %}<span>{{ p.iniciales }}</span>{% endif %}</div>
+  <b>{{ p.nombre }}</b><small>{{ p.cargo }}</small>
+  {% if p.correo %}<a href="mailto:{{ p.correo }}">{{ p.correo }}</a>{% endif %}
+</article>

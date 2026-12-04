@@ -1,0 +1,14 @@
+{% extends "portal/base.html" %}
+{% load portal %}
+{% block title %}Buscar · {{ sitio.nombre }}{% endblock %}
+{% block robots %}noindex,follow{% endblock %}
+{% block contenido %}
+{% include "portal/_cabecera_interior.html" with titulo="Buscar en el sitio" seccion="Búsqueda" icono="buscar" %}
+<div class="cont pagina-grid sin-lateral">
+  <div class="prosa">
+    <form class="buscador-campo claro" action="" method="get">{% icono "buscar" %}<input name="q" value="{{ q }}" placeholder="Escribe al menos 2 letras" aria-label="Buscar"></form>
+    {% if q %}<p class="meta">{{ resultados|length }} resultado{{ resultados|length|pluralize }} para «{{ q }}»</p>{% endif %}
+    <div class="resultados">{% for r in resultados %}<a href="{{ r.url }}"><small>{{ r.tipo }}</small><b>{{ r.titulo }}</b>{% if r.texto %}<span>{{ r.texto|truncatechars:140 }}</span>{% endif %}</a>{% endfor %}</div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ n.titulo }} · {{ sitio.nombre }}{% endblock %}
+{% block descripcion %}{{ n.resumen }}{% endblock %}
+{% block contenido %}
+{% include "portal/_cabecera_interior.html" with titulo=n.titulo seccion="Noticias" resumen=n.resumen %}
+<div class="cont pagina-grid sin-lateral">
+  <article class="prosa" data-revelar>
+    <p class="meta">{{ n.fecha|date:"d \d\e F \d\e Y" }}{% if n.categoria %} · {{ n.categoria }}{% endif %}{% if n.lugar %} · {{ n.lugar }}{% endif %}</p>
+    {% if n.foto %}<img class="pagina-portada" src="{{ n.foto }}" alt="">{% endif %}
+    {{ n.contenido|safe }}
+    {% if otras %}<h2 class="dir-titulo">Otras noticias</h2><div class="noticias noticias-lista">{% for n in otras %}{% include "portal/_noticia.html" %}{% endfor %}</div>{% endif %}
+  </article>
+</div>
+{% endblock %}

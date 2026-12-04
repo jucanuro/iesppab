@@ -27,6 +27,8 @@ urlpatterns = [
 ]
 
 if settings.DEBUG:
+    # Vista previa local del portal sin configurar hosts: /sitio/.
+    urlpatterns.insert(0, path("sitio/", include("apps.portal.urls", namespace="portal")))
     urlpatterns += static(
         settings.MEDIA_URL,
         document_root=settings.MEDIA_ROOT,

@@ -1,0 +1,68 @@
+{% extends "portal/base.html" %}
+{% load portal %}
+{% block title %}{{ pagina.titulo }} · {{ sitio.nombre }}{% endblock %}
+{% block descripcion %}{{ pagina.resumen|default:pagina.titulo }}{% endblock %}
+{% block contenido %}
+{% include "portal/_cabecera_interior.html" with titulo=pagina.titulo seccion=pagina.seccion resumen=pagina.resumen icono=pagina.icono %}
+<div class="cont pagina-grid{% if not lateral %} sin-lateral{% endif %}">
+  {% if lateral %}
+  <aside class="lateral" aria-label="{{ raiz.titulo }}">
+    <details open><summary>{{ raiz.titulo }}</summary>
+    {% for c in lateral %}
+      {% if c.item.es_columna %}<h5>{{ c.item.titulo }}</h5>{% for h in c.hijos %}<a href="{{ h.item.enlace }}" class="{% if h.item.pagina_id == pagina.id %}activo{% endif %}">{{ h.item.titulo }}</a>{% endfor %}
+      {% else %}<a href="{{ c.item.enlace }}" class="{% if c.item.pagina_id == pagina.id %}activo{% endif %}">{{ c.item.titulo }}</a>{% endif %}
+    {% endfor %}
+    </details>
+  </aside>
+  {% endif %}
+  <article class="prosa" data-revelar>
+    {% if pagina.portada %}<img class="pagina-portada" src="{{ pagina.portada.url }}" alt="">{% endif %}
+    {{ pagina.contenido|safe }}
+
+    {% if pagina.plantilla == "historia" %}
+    <ol class="linea">{% for h in hitos %}<li data-revelar style="--d:{{ forloop.counter0 }}"><span class="linea-anio">{{ h.anio }}</span><b>{{ h.titulo }}</b><p>{{ h.texto }}</p></li>{% endfor %}</ol>
+    {% elif pagina.plantilla == "organigrama" %}
+    <div class="organi">
+      <div class="organi-nodo principal">Dirección General</div>
+      <div class="organi-linea"></div>
+      <div class="organi-nodo">Secretaría General</div>
+      <div class="organi-ramas">
+        <div class="organi-nodo rama">Unidad académica</div><div class="organi-nodo rama">Unidad de investigación e innovación</div><div class="organi-nodo rama">Unidad de bienestar y empleabilidad</div><div class="organi-nodo rama">Área de calidad</div><div class="organi-nodo rama">COES</div>
+      </div>
+      <p class="nota">Esquema referencial. Puede reemplazarse por una imagen oficial subiendo la portada de esta página.</p>
+    </div>
+    {% elif pagina.plantilla == "directorio" %}
+      {% if autoridades %}<h2 class="dir-titulo">Autoridades</h2><div class="directorio">{% for p in autoridades %}{% include "portal/_persona.html" %}{% endfor %}</div>{% endif %}
+      {% if docentes %}<h2 class="dir-titulo">Plana docente</h2><div class="directorio">{% for p in docentes %}{% include "portal/_persona.html" %}{% endfor %}</div>{% endif %}
+      {% if administrativos %}<h2 class="dir-titulo">Personal administrativo</h2><div class="directorio">{% for p in administrativos %}{% include "portal/_persona.html" %}{% endfor %}</div>{% endif %}
+    {% elif pagina.plantilla == "contacto" or pagina.plantilla == "mesa_partes" %}
+    <form class="formulario" method="post" {% if pagina.plantilla == "mesa_partes" %}enctype="multipart/form-data"{% endif %}>
+      {% csrf_token %}
+      <input type="text" name="sitio_web" class="trampa" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div class="campo"><input id="f-nombre" name="nombre" required placeholder=" " value="{{ datos.nombre }}"><label for="f-nombre">Nombres y apellidos</label></div>
+      {% if pagina.plantilla == "mesa_partes" %}<div class="campo"><input id="f-dni" name="dni" required inputmode="numeric" pattern="\d{8}" maxlength="8" placeholder=" " value="{{ datos.dni }}"><label for="f-dni">DNI</label></div>{% endif %}
+      <div class="campo"><input id="f-correo" type="email" name="correo" required placeholder=" " value="{{ datos.correo }}"><label for="f-correo">Correo electrónico</label></div>
+      <div class="campo"><input id="f-tel" name="telefono" placeholder=" " value="{{ datos.telefono }}"><label for="f-tel">Teléfono (opcional)</label></div>
+      <div class="campo ancho"><input id="f-asunto" name="asunto" required placeholder=" " value="{{ datos.asunto }}"><label for="f-asunto">{% if pagina.plantilla == "mesa_partes" %}Asunto del trámite{% else %}Asunto{% endif %}</label></div>
+      <div class="campo ancho"><textarea id="f-msg" name="mensaje" rows="5" required placeholder=" " maxlength="3000">{{ datos.mensaje }}</textarea><label for="f-msg">Mensaje</label></div>
+      {% if pagina.plantilla == "mesa_partes" %}<label class="archivo ancho" for="f-adj">{% icono "archivo" %}<span><b>Adjuntar solicitud (PDF, máx. 10 MB)</b><small id="f-adj-nombre">Arrastra o haz clic para elegir</small></span><input id="f-adj" type="file" name="adjunto" accept="application/pdf"></label>{% endif %}
+      <button class="btn btn-azul iman ancho-auto" type="submit">{% if pagina.plantilla == "mesa_partes" %}Enviar trámite{% else %}Enviar mensaje{% endif %} {% icono "flecha" %}</button>
+    </form>
+    {% endif %}
+
+    {% if documentos %}
+    <h2 class="dir-titulo">Documentos</h2>
+    <div class="docs">
+      {% for d in documentos %}
+      {% if d.url %}<a class="doc" href="{{ d.url }}" target="_blank" rel="noopener">{% else %}<div class="doc pendiente">{% endif %}
+        <span class="doc-ic">PDF</span>
+        <span class="doc-txt"><b>{{ d.titulo }}</b><small>{{ d.get_categoria_display }} · {{ d.fecha|date:"d/m/Y" }}{% if d.peso %} · {{ d.peso }}{% endif %}{% if not d.url %} · {{ d.descripcion|default:"Pendiente de publicar" }}{% endif %}</small></span>
+        {% icono "descarga" "ic-doc" %}
+      {% if d.url %}</a>{% else %}</div>{% endif %}
+      {% endfor %}
+    </div>
+    {% endif %}
+    <p class="actualizado">Actualizado el {{ pagina.actualizado|date:"d \d\e F \d\e Y" }}</p>
+  </article>
+</div>
+{% endblock %}

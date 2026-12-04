@@ -16,8 +16,13 @@ if [[ ! -d "$APP_DIR/.git" ]]; then
   if [[ ! -f "$LLAVE" ]]; then
     sudo -u "$APP_USER" -H ssh-keygen -q -t ed25519 -N "" -C "servidor-iesppab" -f "$LLAVE"
   fi
-  sudo -u "$APP_USER" -H ssh-keyscan -q github.com >> "$APP_HOME/.ssh/known_hosts" 2>/dev/null
-  chown "$APP_USER:$APP_USER" "$APP_HOME/.ssh/known_hosts"
+  # ssh-keyscan puede devolver error aunque haya obtenido la llave: no debe cortar el script.
+  if ! grep -qs '^github.com ' "$APP_HOME/.ssh/known_hosts"; then
+    sudo -u "$APP_USER" -H ssh-keyscan -t ed25519 github.com 2>/dev/null >> "$APP_HOME/.ssh/known_hosts" || true
+  fi
+  chown "$APP_USER:$APP_USER" "$APP_HOME/.ssh/known_hosts" 2>/dev/null || true
+  grep -qs '^github.com ' "$APP_HOME/.ssh/known_hosts" \
+    || { echo "No pude obtener la llave de github.com (¿red?). Prueba: ssh-keyscan github.com"; exit 1; }
   if ! sudo -u "$APP_USER" -H git clone -q --branch "$RAMA" "$REPO_URL" "$APP_DIR"; then
     echo
     echo "GitHub no aceptó la llave. Agrega esta llave como Deploy key (solo lectura) en"
@@ -35,7 +40,11 @@ paso "Entorno virtual y dependencias (torch tarda unos minutos)"
 [[ -x "$APP_DIR/venv/bin/python" ]] || como_app "python3 -m venv venv"
 como_app "venv/bin/pip install -q --upgrade pip"
 como_app "venv/bin/pip install -q -r requirements.txt"
-como_app "venv/bin/pip install -q -r deploy/servidor/requirements-ia.txt"
+# torch solo CPU. En ARM (Oracle Ampere) PyPI trae CUDA (varios GB): se usa el índice CPU.
+como_app "venv/bin/pip install -q -r deploy/servidor/requirements-ia.txt" \
+  || como_app "venv/bin/pip install -q torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu \
+               && venv/bin/pip install -q transformers==5.15.0"
+como_app "venv/bin/python -c 'import torch, transformers; print(\"torch\", torch.__version__, \"| CUDA:\", torch.cuda.is_available())'"
 
 paso ".env de producción"
 if [[ -f "$APP_DIR/.env" ]]; then

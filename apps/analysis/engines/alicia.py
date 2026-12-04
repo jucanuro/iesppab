@@ -59,6 +59,8 @@ DEFAULT_EXCLUDED_DOMAINS = (
     "repositorio.une.edu.pe",
     "repositorio.usil.edu.pe",
     "tesis.pucp.edu.pe",
+    # PUCP también publica en este dominio y responde 404 (anti-bots) a la descarga.
+    "repositorio.pucp.edu.pe",
     "repositorio.uni.edu.pe",
 )
 

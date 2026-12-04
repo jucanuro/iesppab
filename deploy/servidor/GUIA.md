@@ -15,6 +15,30 @@ Prompt `jucanuro@Jcarlos` = tu PC (WSL) · `root@…` / `ubuntu@…` = servidor.
    `originalidad.iesp-alfonsobarranteslingan.edu.pe` a esa IP.
    (El de `aniversario` ya no hace falta.)
 
+### Si el servidor es Oracle Cloud (Always Free, ARM Ampere)
+
+Los scripts funcionan igual en ARM (torch se instala desde el índice CPU, sin CUDA).
+Solo cambian tres cosas:
+
+1. **No hay `root` por SSH**: entra como `ubuntu` y usa `sudo`. Donde la guía dice
+   `ssh root@IP` / `scp … root@IP:/root/instalador/`, usa:
+   ```bash
+   # PC
+   scp -r deploy ubuntu@IP:~/instalador/
+   ssh ubuntu@IP
+   # servidor
+   sudo -i
+   mv /home/ubuntu/instalador /root/instalador
+   ```
+2. **Puertos 80/443**: el paso 1 los abre en el iptables de la imagen, pero además
+   hay que abrirlos en la consola: *Networking → Virtual cloud networks → (tu VCN) →
+   Subnet → Security List → Add Ingress Rules*: origen `0.0.0.0/0`, TCP, puertos
+   `80` y otra regla con `443`.
+3. **Que Oracle no recupere la VM**: en cuentas solo gratuitas, una VM con muy poco
+   uso de CPU por 7 días puede ser recuperada. Pasa la cuenta a *Pay As You Go*
+   (sigue costando 0 mientras uses solo recursos Always Free) y trae los respaldos
+   a tu PC cada semana.
+
 ## 1. Preparar el servidor (~10 min)
 
 Copia los scripts desde tu PC (así no hace falta token de GitHub en el servidor):

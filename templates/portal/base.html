@@ -29,6 +29,7 @@
 
 <header class="cabecera" id="cabecera">
   <span class="progreso-linea" aria-hidden="true"></span>
+  {% block barra_superior %}{% endblock %}
   <div class="cont">
   <div class="barra">
     <a class="marca" href="{% url 'portal:inicio' %}" aria-label="{{ sitio.nombre }}, inicio">
@@ -128,7 +129,7 @@
       <p class="pie-dato rompe">{% icono "correo" %} {{ sitio.correo_secretaria }}</p>
     </div>
   </div>
-  <div class="cont pie-miembro"><b>Miembro de</b>{% for x in sitio.miembros %}<span>{{ x }}</span>{% endfor %}</div>
+  {% if sitio.miembros %}<div class="cont pie-miembro"><b>Convenios con:</b>{% for x in sitio.miembros %}<span>{{ x }}</span>{% endfor %}</div>{% endif %}
   <div class="pie-legal"><div class="cont">© {% now "Y" %} {{ sitio.nombre }} · {{ sitio.direccion }} · Todos los derechos reservados.</div></div>
 </footer>
 
@@ -167,6 +168,13 @@
   <figure class="visor-fig"><img alt=""><figcaption></figcaption></figure>
   <button class="visor-nav sig" type="button" aria-label="Siguiente">{% icono "chevron" %}</button>
 </div>
+
+{# Riel lateral: reemplaza al doble menú al bajar (y en páginas interiores); su color sigue al fondo. #}
+<nav class="riel" id="riel" aria-label="Accesos directos">
+  <a href="{% url 'portal:inicio' %}" data-tip="Inicio">{% icono "inicio" %}<span>Inicio</span></a>
+  {% for n in menu_superior %}<a href="{{ n.item.enlace }}" data-tip="{{ n.item.titulo }}"{% if n.item.nueva_pestana %} target="_blank" rel="noopener"{% endif %}>{% icono n.item.icono|default:"flecha" %}<span>{{ n.item.titulo }}</span></a>{% endfor %}
+  <button type="button" data-abrir="buscador" data-tip="Buscar">{% icono "buscar" %}<span>Buscar</span></button>
+</nav>
 
 <nav class="muelle" aria-label="Accesos rápidos">
   <a href="{% url 'portal:inicio' %}">{% icono "inicio" %}<span>Inicio</span></a>

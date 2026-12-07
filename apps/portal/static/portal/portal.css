@@ -733,3 +733,44 @@ h1,h2,h3,h4{font-family:var(--f-tit);line-height:1.08;margin:0;text-wrap:balance
     .boleto{width:270px}.boleto-ic{width:68px;height:68px}.boleto-ic .ic{width:34px;height:34px}.boleto-txt b{font-size:16px}
 }
 @media (prefers-reduced-motion:reduce){.cinta{-webkit-mask:none;mask:none;overflow-x:auto}.cinta-pista{animation:none;padding-inline:20px}}
+
+/* =========== v6: doble menú en la portada y riel lateral de íconos =========== */
+/* Barra superior: solo en la portada; la cabecera se pega con top negativo para que
+   la barra salga de la pantalla al bajar sin mover el contenido. */
+.barra-sup{display:none}
+.portada{--hs:40px}
+.portada .cabecera{top:calc(-1 * var(--hs));margin-bottom:calc(-1 * (var(--hh) + var(--hs)))}
+.portada .barra-sup{display:block;position:relative;z-index:3;height:var(--hs);pointer-events:auto;color:#fff;
+  background:rgba(6,16,46,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.12);transition:opacity .3s}
+.portada .cabecera.solida .barra-sup{opacity:0;pointer-events:none}
+.barra-sup .cont{max-width:1400px;height:100%}
+.barra-sup-nav{display:flex;justify-content:flex-end;height:100%}
+.bs-item{position:relative;display:flex}
+.bs-item+.bs-item{border-left:1px solid rgba(255,255,255,.16)}
+.bs-item>a{display:flex;align-items:center;gap:8px;padding:0 18px;font-size:13.5px;font-weight:600;letter-spacing:.01em;transition:color .25s,background .25s}
+.bs-item>a .ic{width:17px;height:17px;color:var(--oro)}
+.bs-item>a:hover,.bs-item:focus-within>a{background:rgba(255,255,255,.1)}
+.bs-sub{position:absolute;right:0;top:100%;min-width:200px;padding:8px;border-radius:16px;background:#fff;color:var(--texto);box-shadow:var(--sombra-g);opacity:0;visibility:hidden;transform:translateY(8px);transition:.25s var(--ease)}
+.bs-item:hover .bs-sub,.bs-item:focus-within .bs-sub{opacity:1;visibility:visible;transform:none}
+.bs-sub a{display:block;padding:8px 12px;border-radius:10px;font-size:14px;font-weight:500}.bs-sub a:hover{background:var(--suave);color:var(--acento)}
+@media (max-width:1180px){.portada .cabecera:not(.solida){padding-top:0}.portada .barra-sup{margin-bottom:8px}}
+@media (max-width:640px){.portada{--hs:0px}.portada .barra-sup{display:none}.portada .cabecera:not(.solida){padding-top:8px}}
+
+/* Riel lateral: aparece al bajar en la portada y siempre en páginas interiores.
+   Cada ícono toma el tono del fondo que tiene detrás (en-claro / en-oscuro). */
+.riel{position:fixed;left:16px;top:50%;z-index:70;display:flex;flex-direction:column;gap:8px;
+  opacity:0;pointer-events:none;transform:translate(-80px,-50%);transition:opacity .45s,transform .6s var(--ease)}
+body.riel-ver .riel{opacity:1;pointer-events:auto;transform:translate(0,-50%)}
+body.menu-abierto .riel{opacity:0;pointer-events:none}
+.riel>a,.riel>button{position:relative;width:42px;height:42px;padding:0;border-radius:14px;display:grid;place-items:center;
+  border:1px solid var(--linea);background:rgba(255,255,255,.92);color:var(--azul);box-shadow:0 10px 22px -14px rgba(10,26,68,.5);
+  transition:background .45s,color .45s,border-color .45s,box-shadow .45s,transform .3s var(--ease)}
+.riel .ic{width:20px;height:20px}
+.riel>.en-oscuro{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3);color:#fff;box-shadow:none;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.riel>a:hover,.riel>button:hover,.riel>a:focus-visible,.riel>button:focus-visible{transform:translateX(3px);background:var(--acento);border-color:var(--acento);color:#fff}
+.riel>.en-oscuro:hover,.riel>.en-oscuro:focus-visible{background:var(--oro);border-color:var(--oro);color:var(--tinta)}
+.riel span{position:absolute;left:calc(100% + 10px);top:50%;white-space:nowrap;padding:6px 12px;border-radius:10px;background:var(--tinta);color:#fff;
+  font-size:13px;font-weight:600;line-height:1;opacity:0;transform:translate(-6px,-50%);pointer-events:none;transition:.25s var(--ease)}
+.riel>:hover span,.riel>:focus-visible span{opacity:1;transform:translate(0,-50%)}
+@media (max-width:1299px){.riel{display:none}}
+@media (prefers-reduced-motion:reduce){.riel{transition:opacity .2s}}

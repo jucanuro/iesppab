@@ -128,3 +128,41 @@ class PortalTests(TestCase):
         msg = MensajeContacto.objects.create(nombre="A", correo="a@example.com", asunto="x", mensaje="x")
         r = self.get(f"/admin/portal/mensajecontacto/{msg.pk}/adjunto/")
         self.assertEqual(r.status_code, 302)  # pide iniciar sesión
+
+    def test_convenios_en_el_pie(self):
+        r = self.get("/")
+        self.assertContains(r, "Convenios con:")
+        self.assertContains(r, "Consultorio Odontológico Hugo Montenegro")
+        self.assertNotContains(r, "Miembro de")
+
+    def test_enlaces_de_interes_nuevos(self):
+        r = self.get("/")
+        for t in ("SUNEDU", "DIFOID", "SINEACE", "DRE Cajamarca", "Biblioteca Nacional del Perú", "SERVIR",
+                  "CONCYTEC", "ALICIA", "SCOPUS"):
+            self.assertContains(r, f"<b>{t}</b>")
+
+    def test_doble_menu_solo_en_portada(self):
+        portada = self.get("/")
+        self.assertContains(portada, 'id="barra-sup"')
+        self.assertContains(portada, 'id="riel"')
+        interior = self.get("/p/historia/")
+        self.assertNotContains(interior, 'id="barra-sup"')
+        self.assertContains(interior, 'id="riel"')
+
+    def test_migracion_actualiza_portal_ya_cargado(self):
+        import importlib
+
+        from django.apps import apps as registro
+
+        from .models import ConfiguracionSitio, EnlaceInteres
+
+        mig = importlib.import_module("apps.portal.migrations.0004_convenios_enlaces_y_barra_superior")
+        EnlaceInteres.objects.filter(titulo__in=["SUNEDU", "SCOPUS"]).delete()
+        ConfiguracionSitio.objects.filter(pk=1).update(miembro_de="MINEDU, UGEL San Miguel")
+        MenuItem.objects.filter(ubicacion="superior").update(icono="")
+        mig.aplicar(registro, None)
+        mig.aplicar(registro, None)  # idempotente
+        self.assertEqual(EnlaceInteres.objects.filter(titulo="SUNEDU").count(), 1)
+        self.assertEqual(EnlaceInteres.objects.filter(titulo="CONCYTEC").count(), 1)
+        self.assertIn("PNP San Miguel", ConfiguracionSitio.actual().miembro_de)
+        self.assertEqual(MenuItem.objects.get(ubicacion="superior", titulo="Revista").icono, "revista")

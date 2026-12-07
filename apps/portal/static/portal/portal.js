@@ -16,17 +16,71 @@
 
   /* Cabecera sólida, barra de progreso y botón subir. */
   const cab = $("#cabecera"), barra = $("#progreso"), subir = $("#subir");
-  let ultimoY = scrollY;
+  /* En la portada el doble menú se ve arriba; al bajar cede el lugar al riel lateral. */
+  const esPortada = d.body.classList.contains("portada") && !!$("#barra-sup");
+  const umbral = esPortada ? 44 : 30;
+  const riel = $("#riel");
+  let ultimoY = scrollY, tonoPend = false;
+  /* Tono del fondo detrás de un punto: oscuro si hay foto/video o el color es oscuro. */
+  const lum = (t) => {
+    const m = t.match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const [r, g, b, a = 1] = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+    if (a < 0.5) return null;
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  };
+  const esOscuro = (x, y) => {
+    const pila = d.elementsFromPoint(x, y).filter((el) => !riel.contains(el));
+    for (const el of pila) {
+      if (/^(VIDEO|IMG|IFRAME)$/.test(el.tagName)) return true;
+      const cs = getComputedStyle(el);
+      if (cs.backgroundImage.includes("url(")) return true;
+      const g = cs.backgroundImage !== "none" ? lum(cs.backgroundImage) : null;
+      if (g !== null) return g < 0.55;
+      const c = lum(cs.backgroundColor);
+      if (c !== null) return c < 0.55;
+    }
+    return false;
+  };
+  const pintarRiel = () => {
+    tonoPend = false;
+    if (!riel || !d.body.classList.contains("riel-ver") || getComputedStyle(riel).display === "none") return;
+    $$(".riel-asa, .riel-lista > a", riel).forEach((b) => {
+      const r = b.getBoundingClientRect();
+      if (!r.width || getComputedStyle(b).visibility === "hidden") return;
+      const osc = esOscuro(r.left + r.width / 2, r.top + r.height / 2);
+      b.classList.toggle("en-oscuro", osc);
+      b.classList.toggle("en-claro", !osc);
+    });
+  };
+  /* En celular y tableta el riel es una pestaña: se abre con la asa y se cierra al tocar fuera o con Escape. */
+  const asa = riel && $(".riel-asa", riel);
+  const plegarRiel = (abrir) => {
+    if (!asa) return;
+    riel.classList.toggle("abierto", abrir);
+    asa.setAttribute("aria-expanded", abrir ? "true" : "false");
+    setTimeout(tonoRiel, 480);
+  };
+  if (asa) {
+    asa.addEventListener("click", () => plegarRiel(!riel.classList.contains("abierto")));
+    d.addEventListener("click", (e) => { if (!riel.contains(e.target)) plegarRiel(false); });
+    d.addEventListener("keydown", (e) => { if (e.key === "Escape") plegarRiel(false); });
+  }
+  const tonoRiel = () => { if (!tonoPend) { tonoPend = true; requestAnimationFrame(pintarRiel); } };
   const enScroll = () => {
     const y = scrollY, max = raiz.scrollHeight - innerHeight;
     const abierto = d.body.classList.contains("menu-abierto");
-    cab.classList.toggle("solida", y > 30 || abierto);
+    cab.classList.toggle("solida", y > umbral || abierto);
+    d.body.classList.toggle("riel-ver", !esPortada || y > umbral);
+    tonoRiel();
     cab.style.setProperty("--avance", max > 0 ? y / max : 0);
     ultimoY = y;
     if (barra) barra.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
     subir.classList.toggle("ver", y > 700);
   };
   addEventListener("scroll", enScroll, { passive: true });
+  addEventListener("resize", tonoRiel);
+  addEventListener("load", tonoRiel);
   enScroll();
   subir.addEventListener("click", () => scrollTo({ top: 0, behavior: quieto ? "auto" : "smooth" }));
 

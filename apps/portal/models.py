@@ -51,6 +51,12 @@ def _orden():
     return models.PositiveIntegerField("orden", default=0, help_text="Menor número aparece primero.")
 
 
+CONVENIOS = (
+    "UGEL San Miguel, CEM San Miguel, Consultorio Odontológico Hugo Montenegro, IESPP Antenor Orrego, "
+    "IE San Miguel, Parroquia Arcángel San Miguel, Microred de Salud San Miguel, PNP San Miguel"
+)
+
+
 class ConfiguracionSitio(models.Model):
     """Datos generales del portal. Solo existe un registro."""
 
@@ -81,7 +87,7 @@ class ConfiguracionSitio(models.Model):
         default="Jr. Miguel Grau 791, San Miguel, Cajamarca, Peru",
     )
     miembro_de = models.CharField(
-        max_length=200, default="MINEDU, UGEL San Miguel", help_text="Separados por comas."
+        "convenios con", max_length=400, default=CONVENIOS, help_text="Separados por comas."
     )
     # Mensaje de la dirección (modal con video en la portada y en Nosotros).
     mensaje_titulo = models.CharField(max_length=120, default="Mensaje de la directora")

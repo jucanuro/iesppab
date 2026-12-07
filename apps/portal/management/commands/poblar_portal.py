@@ -124,9 +124,20 @@ ENLACES = [
     ("SíseVe", "Contra la violencia escolar", "https://siseve.pe/", "corazon"),
     ("UGEL Cajamarca", "Gestión educativa local", "https://www.gob.pe/ugelcajamarca", "ubicacion"),
     ("UGEL San Pablo", "Gestión educativa local", "https://www.gob.pe/ugelsanpablo", "ubicacion"),
-    ("CONCYTEC", "Ciencia y tecnología", "https://www.gob.pe/concytec", "lupa"),
     ("Beca 18", "PRONABEC", "https://www.pronabec.gob.pe/beca-18/", "birrete"),
+    # Pedido de la dirección (07-12-2026); la migración 0004 los agrega a portales ya cargados.
+    ("SUNEDU", "Superintendencia de educación universitaria", "https://www.gob.pe/sunedu", "medalla"),
+    ("DIFOID", "Formación Inicial Docente · Minedu", "https://www.minedu.gob.pe/superiorpedagogica/", "birrete"),
+    ("SINEACE", "Acreditación de la calidad educativa", "https://www.gob.pe/sineace", "estrella"),
+    ("DRE Cajamarca", "Dirección Regional de Educación", "https://www.gob.pe/regioncajamarca-dre", "ubicacion"),
+    ("Biblioteca Nacional del Perú", "Catálogo y biblioteca digital", "https://www.gob.pe/bnp", "libro"),
+    ("SERVIR", "Autoridad Nacional del Servicio Civil", "https://www.gob.pe/servir", "maletin"),
+    ("CONCYTEC", "Ciencia, tecnología e innovación", "https://www.gob.pe/concytec", "lupa"),
+    ("ALICIA", "Repositorio nacional de ciencia abierta", "https://alicia.concytec.gob.pe/", "archivo"),
+    ("SCOPUS", "Base de datos de literatura científica", "https://www.scopus.com/", "revista"),
 ]
+
+ICONO_SUPERIOR = {"Revista": "revista", "Originalidad": "lupa", "Repositorio": "archivo", "Intranet": "persona"}
 
 DOCS_GESTION = ["Reglamento institucional", "Proyecto curricular", "Plan anual de trabajo",
                 "Manual de procesos académicos", "PEI"]
@@ -238,7 +249,7 @@ class Command(BaseCommand):
                ("Intranet", "@intranet")]
         for i, (t, u) in enumerate(sup):
             m.MenuItem.objects.create(titulo=t, url=enlaces[u], ubicacion="superior", orden=i,
-                                      nueva_pestana=u == "@originalidad")
+                                      nueva_pestana=u == "@originalidad", icono=ICONO_SUPERIOR[t])
         m.MenuItem.objects.create(titulo="Inicio", url="/", orden=0)
         for i, (tab, cols) in enumerate(MENU, start=1):
             seccion = SECCION[tab]

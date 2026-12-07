@@ -29,6 +29,7 @@
 
 <header class="cabecera" id="cabecera">
   <span class="progreso-linea" aria-hidden="true"></span>
+  {% block barra_superior %}{% endblock %}
   <div class="cont">
   <div class="barra">
     <a class="marca" href="{% url 'portal:inicio' %}" aria-label="{{ sitio.nombre }}, inicio">
@@ -128,7 +129,7 @@
       <p class="pie-dato rompe">{% icono "correo" %} {{ sitio.correo_secretaria }}</p>
     </div>
   </div>
-  <div class="cont pie-miembro"><b>Miembro de</b>{% for x in sitio.miembros %}<span>{{ x }}</span>{% endfor %}</div>
+  {% if sitio.miembros %}<div class="cont pie-miembro"><b>Convenios con:</b>{% for x in sitio.miembros %}<span>{{ x }}</span>{% endfor %}</div>{% endif %}
   <div class="pie-legal"><div class="cont">© {% now "Y" %} {{ sitio.nombre }} · {{ sitio.direccion }} · Todos los derechos reservados.</div></div>
 </footer>
 
@@ -167,6 +168,17 @@
   <figure class="visor-fig"><img alt=""><figcaption></figcaption></figure>
   <button class="visor-nav sig" type="button" aria-label="Siguiente">{% icono "chevron" %}</button>
 </div>
+
+{% comment %}Riel lateral: reemplaza al doble menú al bajar (y en páginas interiores). Contrasta con el fondo
+que tiene detrás (azul sobre claro, blanco sobre oscuro). Sin Buscar ni Originalidad: ya están fijos en la
+cabecera y en el muelle. Va pegado al borde izquierdo; en celular y tableta se pliega en una pestaña.{% endcomment %}
+<nav class="riel" id="riel" aria-label="Accesos directos">
+  <button class="riel-asa" type="button" aria-expanded="false" aria-controls="riel-lista" aria-label="Accesos directos">{% icono "chevron" %}</button>
+  <div class="riel-lista" id="riel-lista">
+    <a href="{% url 'portal:inicio' %}"{% if request.resolver_match.url_name == 'inicio' %} aria-current="page"{% endif %}>{% icono "inicio" %}<span>Inicio</span></a>
+    {% for n in menu_superior %}{% if n.item.enlace != url_originalidad and n.item.titulo|lower != "originalidad" %}<a href="{{ n.item.enlace }}"{% if n.item.nueva_pestana %} target="_blank" rel="noopener"{% endif %}>{% icono n.item.icono|default:"flecha" %}<span>{{ n.item.titulo }}</span></a>{% endif %}{% endfor %}
+  </div>
+</nav>
 
 <nav class="muelle" aria-label="Accesos rápidos">
   <a href="{% url 'portal:inicio' %}">{% icono "inicio" %}<span>Inicio</span></a>

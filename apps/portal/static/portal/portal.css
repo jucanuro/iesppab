@@ -733,3 +733,78 @@ h1,h2,h3,h4{font-family:var(--f-tit);line-height:1.08;margin:0;text-wrap:balance
     .boleto{width:270px}.boleto-ic{width:68px;height:68px}.boleto-ic .ic{width:34px;height:34px}.boleto-txt b{font-size:16px}
 }
 @media (prefers-reduced-motion:reduce){.cinta{-webkit-mask:none;mask:none;overflow-x:auto}.cinta-pista{animation:none;padding-inline:20px}}
+
+/* =========== v6: doble menú en la portada y riel lateral de íconos =========== */
+/* Barra superior: solo en la portada; la cabecera se pega con top negativo para que
+   la barra salga de la pantalla al bajar sin mover el contenido. */
+.barra-sup{display:none}
+.portada{--hs:40px}
+.portada .cabecera{top:calc(-1 * var(--hs));margin-bottom:calc(-1 * (var(--hh) + var(--hs)))}
+.portada .barra-sup{display:block;position:relative;z-index:3;height:var(--hs);pointer-events:auto;color:#fff;
+  background:rgba(6,16,46,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.12);transition:opacity .3s}
+.portada .cabecera.solida .barra-sup{opacity:0;pointer-events:none}
+.barra-sup .cont{max-width:1400px;height:100%}
+.barra-sup-nav{display:flex;justify-content:flex-end;height:100%}
+.bs-item{position:relative;display:flex}
+.bs-item+.bs-item{border-left:1px solid rgba(255,255,255,.16)}
+.bs-item>a{display:flex;align-items:center;gap:8px;padding:0 18px;font-size:13.5px;font-weight:600;letter-spacing:.01em;transition:color .25s,background .25s}
+.bs-item>a .ic{width:17px;height:17px;color:var(--oro)}
+.bs-item>a:hover,.bs-item:focus-within>a{background:rgba(255,255,255,.1)}
+.bs-sub{position:absolute;right:0;top:100%;min-width:200px;padding:8px;border-radius:16px;background:#fff;color:var(--texto);box-shadow:var(--sombra-g);opacity:0;visibility:hidden;transform:translateY(8px);transition:.25s var(--ease)}
+.bs-item:hover .bs-sub,.bs-item:focus-within .bs-sub{opacity:1;visibility:visible;transform:none}
+.bs-sub a{display:block;padding:8px 12px;border-radius:10px;font-size:14px;font-weight:500}.bs-sub a:hover{background:var(--suave);color:var(--acento)}
+@media (max-width:1180px){.portada .cabecera:not(.solida){padding-top:0}.portada .barra-sup{margin-bottom:8px}}
+@media (max-width:640px){.portada{--hs:0px}.portada .barra-sup{display:none}.portada .cabecera:not(.solida){padding-top:8px}}
+
+/* Riel lateral: aparece al bajar en la portada y siempre en páginas interiores.
+   Cada botón contrasta con el fondo que tiene detrás: azul sólido sobre secciones claras
+   (en-claro) y blanco sobre secciones azules o fotos (en-oscuro). El cambio de color baja
+   en cascada, botón por botón, al cruzar el borde entre secciones. */
+.riel{position:fixed;left:0;top:50%;z-index:70;display:flex;
+  opacity:0;pointer-events:none;transform:translate(-70px,-50%);transition:opacity .45s,transform .6s var(--ease)}
+body.riel-ver .riel{opacity:1;pointer-events:auto;transform:translate(0,-50%)}
+body.menu-abierto .riel{opacity:0;pointer-events:none}
+.riel-lista{display:flex;flex-direction:column;gap:8px}
+/* Botones pegados al borde izquierdo: esquinas redondeadas solo hacia el contenido. */
+.riel-lista>a,.riel-asa{--rf:linear-gradient(140deg,#2a74ff,#123f9e);--rc:#fff;--rs:0 12px 24px -10px rgba(18,63,158,.75);
+  position:relative;width:50px;height:48px;padding:0 0 0 4px;border:0;border-radius:0 16px 16px 0;display:grid;place-items:center;
+  background:var(--rf);color:var(--rc);box-shadow:var(--rs),inset 0 0 0 1px rgba(255,255,255,.14);
+  transition:background .5s,color .5s,box-shadow .5s,width .35s var(--ease)}
+.riel-lista>a.en-oscuro,.riel-asa.en-oscuro{--rf:#fff;--rc:var(--azul);--rs:0 14px 28px -12px rgba(0,0,0,.65)}
+.riel-lista>a:nth-child(2){transition-delay:.04s}.riel-lista>a:nth-child(3){transition-delay:.08s}.riel-lista>a:nth-child(4){transition-delay:.12s}.riel-lista>a:nth-child(5){transition-delay:.16s}
+.riel-asa{display:none}
+.riel .ic{width:21px;height:21px;stroke-width:1.9}
+/* Página actual: franja dorada en el borde. */
+.riel-lista>a[aria-current]::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:4px;border-radius:0 4px 4px 0;background:var(--oro)}
+.riel-lista>a:hover,.riel-lista>a:focus-visible{width:58px;background:var(--oro);color:var(--tinta);transition-delay:0s}
+.riel-lista span{position:absolute;left:calc(100% + 12px);top:50%;white-space:nowrap;padding:7px 13px;border-radius:10px;background:var(--tinta);color:#fff;
+  font-size:13px;font-weight:700;line-height:1;opacity:0;transform:translate(-6px,-50%);pointer-events:none;transition:.25s var(--ease);
+  box-shadow:0 10px 24px -12px rgba(0,0,0,.6)}
+.riel-lista span::before{content:"";position:absolute;left:-4px;top:50%;width:8px;height:8px;margin-top:-4px;background:inherit;transform:rotate(45deg)}
+.riel-lista>a:hover span,.riel-lista>a:focus-visible span{opacity:1;transform:translate(0,-50%)}
+/* Celular y tableta: los botones se pliegan en una pestaña pegada al borde para no tapar el texto. */
+@media (max-width:1180px){
+  .riel{align-items:center}
+  .riel-lista{gap:6px;position:absolute;left:0;top:50%;transform:translate(-60px,-50%);opacity:0;visibility:hidden;
+    transition:transform .45s var(--ease),opacity .3s,visibility .45s}
+  .riel-lista>a{width:44px;height:44px;border-radius:0 14px 14px 0}.riel .ic{width:19px;height:19px}
+  .riel-asa{display:grid;width:28px;height:58px;padding:0;border-radius:0 16px 16px 0;transition:background .5s,color .5s,box-shadow .5s,transform .45s var(--ease)}
+  .riel-asa .ic{width:18px;height:18px;transition:transform .45s var(--ease)}
+  .riel.abierto .riel-lista{transform:translate(0,-50%);opacity:1;visibility:visible}
+  .riel.abierto .riel-asa{transform:translateX(52px);border-radius:16px}
+  .riel.abierto .riel-asa .ic{transform:rotate(180deg)}
+}
+@media (hover:none){.riel-lista span{display:none}}
+@media (prefers-reduced-motion:reduce){.riel,.riel-lista,.riel-lista>a,.riel-asa{transition:opacity .2s}}
+
+/* Menú en tableta y celular: filas a todo el ancho y marca legible sobre el fondo azul noche. */
+@media (max-width:1180px){
+  .menu-lista{align-items:stretch;max-width:560px;width:100%;margin-inline:auto}
+  .menu-pie{max-width:560px;width:100%;margin-inline:auto}
+  .menu-item{border:1px solid rgba(255,255,255,.08)}
+  .menu-tab{font-size:18px}
+  body.menu-abierto .cabecera,body.menu-abierto .cabecera .barra{background:transparent;box-shadow:none;color:#fff}
+  body.menu-abierto .marca b{color:#fff}
+  body.menu-abierto .marca small{color:var(--oro)}
+  body.menu-abierto .cabecera>.progreso-linea{opacity:0}
+}

@@ -1,0 +1,13 @@
+{% load portal %}{# Barra superior del doble menú: solo en la portada y mientras se está arriba. #}
+{% if menu_superior %}<div class="barra-sup" id="barra-sup">
+  <div class="cont">
+    <nav class="barra-sup-nav" aria-label="Plataformas institucionales">
+      {% for n in menu_superior %}
+      <div class="bs-item{% if n.hijos %} tiene-sub{% endif %}">
+        <a href="{{ n.item.enlace }}"{% if n.item.nueva_pestana %} target="_blank" rel="noopener"{% endif %}{% if n.hijos %} aria-haspopup="true"{% endif %}>{% icono n.item.icono|default:"flecha" %}<span>{{ n.item.titulo }}</span>{% if n.hijos %}<i class="flechita" aria-hidden="true"></i>{% endif %}</a>
+        {% if n.hijos %}<div class="bs-sub">{% for h in n.hijos %}<a href="{{ h.item.enlace }}"{% if h.item.nueva_pestana %} target="_blank" rel="noopener"{% endif %}>{{ h.item.titulo }}</a>{% endfor %}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </nav>
+  </div>
+</div>{% endif %}

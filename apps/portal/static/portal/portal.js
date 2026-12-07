@@ -45,8 +45,8 @@
   const pintarRiel = () => {
     tonoPend = false;
     if (!riel || !d.body.classList.contains("riel-ver") || getComputedStyle(riel).display === "none") return;
-    const x = 37;
-    $$(":scope > a, :scope > button", riel).forEach((b) => {
+    const x = parseFloat(getComputedStyle(riel).left) + riel.offsetWidth / 2;
+    $$(":scope > a", riel).forEach((b) => {
       const r = b.getBoundingClientRect();
       const osc = esOscuro(x, r.top + r.height / 2);
       b.classList.toggle("en-oscuro", osc);

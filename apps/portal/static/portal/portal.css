@@ -757,20 +757,47 @@ h1,h2,h3,h4{font-family:var(--f-tit);line-height:1.08;margin:0;text-wrap:balance
 @media (max-width:640px){.portada{--hs:0px}.portada .barra-sup{display:none}.portada .cabecera:not(.solida){padding-top:8px}}
 
 /* Riel lateral: aparece al bajar en la portada y siempre en páginas interiores.
-   Cada ícono toma el tono del fondo que tiene detrás (en-claro / en-oscuro). */
-.riel{position:fixed;left:16px;top:50%;z-index:70;display:flex;flex-direction:column;gap:8px;
+   Cada botón contrasta con el fondo que tiene detrás: sobre blanco, azul sólido;
+   sobre azul o foto, blanco sólido con ícono azul. */
+.riel{position:fixed;left:18px;top:50%;z-index:70;display:flex;flex-direction:column;gap:10px;
   opacity:0;pointer-events:none;transform:translate(-80px,-50%);transition:opacity .45s,transform .6s var(--ease)}
 body.riel-ver .riel{opacity:1;pointer-events:auto;transform:translate(0,-50%)}
 body.menu-abierto .riel{opacity:0;pointer-events:none}
-.riel>a,.riel>button{position:relative;width:42px;height:42px;padding:0;border-radius:14px;display:grid;place-items:center;
-  border:1px solid var(--linea);background:rgba(255,255,255,.92);color:var(--azul);box-shadow:0 10px 22px -14px rgba(10,26,68,.5);
+.riel>a{position:relative;width:46px;height:46px;border-radius:16px;display:grid;place-items:center;
+  background:linear-gradient(135deg,#2a73ff,#0f3fb0);color:#fff;border:2px solid rgba(255,255,255,.9);
+  box-shadow:0 12px 24px -10px rgba(15,63,176,.75);
   transition:background .45s,color .45s,border-color .45s,box-shadow .45s,transform .3s var(--ease)}
-.riel .ic{width:20px;height:20px}
-.riel>.en-oscuro{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3);color:#fff;box-shadow:none;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.riel>a:hover,.riel>button:hover,.riel>a:focus-visible,.riel>button:focus-visible{transform:translateX(3px);background:var(--acento);border-color:var(--acento);color:#fff}
-.riel>.en-oscuro:hover,.riel>.en-oscuro:focus-visible{background:var(--oro);border-color:var(--oro);color:var(--tinta)}
-.riel span{position:absolute;left:calc(100% + 10px);top:50%;white-space:nowrap;padding:6px 12px;border-radius:10px;background:var(--tinta);color:#fff;
-  font-size:13px;font-weight:600;line-height:1;opacity:0;transform:translate(-6px,-50%);pointer-events:none;transition:.25s var(--ease)}
+.riel .ic{width:21px;height:21px;stroke-width:1.9}
+.riel>a.en-oscuro{background:#fff;color:var(--azul);border-color:rgba(255,255,255,.35);
+  box-shadow:0 0 0 4px rgba(255,255,255,.14),0 14px 26px -12px rgba(0,0,0,.7)}
+.riel>a:hover,.riel>a:focus-visible{transform:translateX(4px) scale(1.06);background:var(--oro);color:var(--tinta);border-color:var(--oro)}
+.riel span{position:absolute;left:calc(100% + 12px);top:50%;white-space:nowrap;padding:7px 13px;border-radius:10px;background:var(--tinta);color:#fff;
+  font-size:13px;font-weight:600;line-height:1;opacity:0;transform:translate(-6px,-50%);pointer-events:none;transition:.25s var(--ease);
+  box-shadow:0 10px 20px -10px rgba(0,0,0,.5)}
+.riel>.en-oscuro span{background:#fff;color:var(--tinta)}
 .riel>:hover span,.riel>:focus-visible span{opacity:1;transform:translate(0,-50%)}
-@media (max-width:1299px){.riel{display:none}}
+@media (max-width:1180px){
+  .riel{left:10px;gap:8px;top:auto;bottom:calc(110px + env(safe-area-inset-bottom,0px));transform:translate(-70px,0)}
+  body.riel-ver .riel{transform:none}
+  .riel>a{width:40px;height:40px;border-radius:13px}.riel .ic{width:19px;height:19px}
+  .riel span{display:none}
+  .wsp{left:auto;right:20px;bottom:156px}
+}
 @media (prefers-reduced-motion:reduce){.riel{transition:opacity .2s}}
+
+/* Menú móvil: tarjetas a todo el ancho y marca legible sobre el fondo oscuro */
+@media (max-width:1180px){
+  .menu-lista{align-items:stretch;width:100%;max-width:620px;margin-inline:auto}
+  .menu-item{width:100%}
+  .menu-tab{justify-content:space-between}
+  .menu-pie{width:100%;max-width:620px;margin-inline:auto}
+  body.menu-abierto .cabecera{background:transparent}
+  body.menu-abierto .cabecera .marca{color:#fff}
+  body.menu-abierto .cabecera .marca small{color:var(--oro)}
+  body.menu-abierto .cabecera>.progreso-linea{opacity:0}
+}
+@media (max-width:640px){
+  .riel{left:0;gap:6px}
+  .riel>a{width:38px;height:38px;border-radius:0 12px 12px 0;border-left:0}
+  .riel .ic{width:18px;height:18px}
+}

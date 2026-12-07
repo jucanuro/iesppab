@@ -766,12 +766,13 @@ body.riel-ver .riel{opacity:1;pointer-events:auto;transform:translate(0,-50%)}
 body.menu-abierto .riel{opacity:0;pointer-events:none}
 .riel-lista{display:flex;flex-direction:column;gap:8px}
 /* Botones pegados al borde izquierdo: esquinas redondeadas solo hacia el contenido. */
-.riel-lista>a{--rf:linear-gradient(140deg,#2a74ff,#123f9e);--rc:#fff;--rs:0 12px 24px -10px rgba(18,63,158,.75);
+.riel-lista>a,.riel-asa{--rf:linear-gradient(140deg,#2a74ff,#123f9e);--rc:#fff;--rs:0 12px 24px -10px rgba(18,63,158,.75);
   position:relative;width:50px;height:48px;padding:0 0 0 4px;border:0;border-radius:0 16px 16px 0;display:grid;place-items:center;
   background:var(--rf);color:var(--rc);box-shadow:var(--rs),inset 0 0 0 1px rgba(255,255,255,.14);
   transition:background .5s,color .5s,box-shadow .5s,width .35s var(--ease)}
-.riel-lista>a.en-oscuro{--rf:#fff;--rc:var(--azul);--rs:0 14px 28px -12px rgba(0,0,0,.65)}
+.riel-lista>a.en-oscuro,.riel-asa.en-oscuro{--rf:#fff;--rc:var(--azul);--rs:0 14px 28px -12px rgba(0,0,0,.65)}
 .riel-lista>a:nth-child(2){transition-delay:.04s}.riel-lista>a:nth-child(3){transition-delay:.08s}.riel-lista>a:nth-child(4){transition-delay:.12s}.riel-lista>a:nth-child(5){transition-delay:.16s}
+.riel-asa{display:none}
 .riel .ic{width:21px;height:21px;stroke-width:1.9}
 /* Página actual: franja dorada en el borde. */
 .riel-lista>a[aria-current]::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:4px;border-radius:0 4px 4px 0;background:var(--oro)}
@@ -781,10 +782,20 @@ body.menu-abierto .riel{opacity:0;pointer-events:none}
   box-shadow:0 10px 24px -12px rgba(0,0,0,.6)}
 .riel-lista span::before{content:"";position:absolute;left:-4px;top:50%;width:8px;height:8px;margin-top:-4px;background:inherit;transform:rotate(45deg)}
 .riel-lista>a:hover span,.riel-lista>a:focus-visible span{opacity:1;transform:translate(0,-50%)}
-@media (max-width:1180px){.riel-lista{gap:6px}.riel-lista>a{width:42px;height:42px;border-radius:0 14px 14px 0}.riel .ic{width:19px;height:19px}}
-@media (max-width:640px){.riel-lista>a{width:36px;height:40px;padding-left:2px}.riel .ic{width:18px;height:18px}}
+/* Celular y tableta: los botones se pliegan en una pestaña pegada al borde para no tapar el texto. */
+@media (max-width:1180px){
+  .riel{align-items:center}
+  .riel-lista{gap:6px;position:absolute;left:0;top:50%;transform:translate(-60px,-50%);opacity:0;visibility:hidden;
+    transition:transform .45s var(--ease),opacity .3s,visibility .45s}
+  .riel-lista>a{width:44px;height:44px;border-radius:0 14px 14px 0}.riel .ic{width:19px;height:19px}
+  .riel-asa{display:grid;width:28px;height:58px;padding:0;border-radius:0 16px 16px 0;transition:background .5s,color .5s,box-shadow .5s,transform .45s var(--ease)}
+  .riel-asa .ic{width:18px;height:18px;transition:transform .45s var(--ease)}
+  .riel.abierto .riel-lista{transform:translate(0,-50%);opacity:1;visibility:visible}
+  .riel.abierto .riel-asa{transform:translateX(52px);border-radius:16px}
+  .riel.abierto .riel-asa .ic{transform:rotate(180deg)}
+}
 @media (hover:none){.riel-lista span{display:none}}
-@media (prefers-reduced-motion:reduce){.riel,.riel-lista>a{transition:opacity .2s}}
+@media (prefers-reduced-motion:reduce){.riel,.riel-lista,.riel-lista>a,.riel-asa{transition:opacity .2s}}
 
 /* Menú en tableta y celular: filas a todo el ancho y marca legible sobre el fondo azul noche. */
 @media (max-width:1180px){

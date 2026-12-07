@@ -59,8 +59,14 @@ DEFAULT_EXCLUDED_DOMAINS = (
     "repositorio.une.edu.pe",
     "repositorio.usil.edu.pe",
     "tesis.pucp.edu.pe",
+    "repositorio.pucp.edu.pe",  # enlaces de ALICIA dan 404 (2026-12-04)
     "repositorio.uni.edu.pe",
 )
+# Área OCDE de las tesis que se buscan: 5.03.01 = Educación general. Buscar
+# "educación" en la materia libre solo encuentra ~670 tesis (casi todas PUCP);
+# con el código OCDE son ~30 000 (2026-12-07).
+DEFAULT_OCDE_CODES = ("5.03.01",)
+_OCDE_URI = "{scheme}://purl.org/pe-repo/ocde/ford#{code}"
 
 _FIELDS = ("id", "title", "rawData", "dcDateEmbargoEnd")
 _DSPACE7_DOWNLOAD_RE = re.compile(r"/bitstreams/([0-9a-fA-F-]{36})/download")
@@ -86,7 +92,8 @@ class AliciaClient(PoliteClient):
 
 @dataclass(frozen=True)
 class AliciaQuery:
-    subject: str = "educación"
+    subject: str = ""
+    ocde: tuple[str, ...] = DEFAULT_OCDE_CODES
     institutions: tuple[str, ...] = ()
     year_from: int | None = None
     year_to: int | None = None
@@ -96,6 +103,12 @@ class AliciaQuery:
         filters = [f'~format:"{value}"' for value in THESIS_FORMATS]
         filters += ['language:"spa"', 'eu_rights_str_mv:"openAccess"']
         filters += [f'~institution:"{value}"' for value in self.institutions]
+        # Los repositorios publican la URI con http o https: se aceptan ambas.
+        filters += [
+            f'~topic:"{_OCDE_URI.format(scheme=scheme, code=code)}"'
+            for code in self.ocde
+            for scheme in ("https", "http")
+        ]
 
         if self.year_from is not None or self.year_to is not None:
             start = self.year_from if self.year_from is not None else "*"

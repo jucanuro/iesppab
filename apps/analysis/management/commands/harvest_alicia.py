@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from apps.analysis.engines.alicia import (
     DEFAULT_EXCLUDED_DOMAINS,
+    DEFAULT_OCDE_CODES,
     AliciaQuery,
     AliciaSearch,
     save_record,
@@ -36,8 +37,17 @@ class Command(BaseCommand):
         )
         parser.add_argument(
             "--materia",
-            default="educación",
-            help="Texto buscado en la materia (dc:subject). Vacío = todas.",
+            default="",
+            help="Texto buscado en la materia libre (dc:subject). Vacío = no filtra.",
+        )
+        parser.add_argument(
+            "--ocde",
+            nargs="*",
+            default=list(DEFAULT_OCDE_CODES),
+            help=(
+                "Códigos de área OCDE (p. ej. 5.03.01 Educación general). "
+                "Sin valores = todas las áreas."
+            ),
         )
         parser.add_argument(
             "--institucion",
@@ -68,6 +78,7 @@ class Command(BaseCommand):
 
         query = AliciaQuery(
             subject=options["materia"].strip(),
+            ocde=tuple(options["ocde"]),
             institutions=tuple(options["institucion"]),
             year_from=options["desde_anio"],
             year_to=options["hasta_anio"],

@@ -169,11 +169,15 @@
   <button class="visor-nav sig" type="button" aria-label="Siguiente">{% icono "chevron" %}</button>
 </div>
 
-{# Riel lateral: reemplaza al doble menú al bajar (y en páginas interiores); su color sigue al fondo. #}
+{% comment %}Riel lateral: reemplaza al doble menú al bajar (y en páginas interiores). Contrasta con el fondo
+que tiene detrás (azul sobre claro, blanco sobre oscuro). Sin Buscar ni Originalidad: ya están fijos en la
+cabecera y en el muelle. En celular se pliega en una pestaña.{% endcomment %}
 <nav class="riel" id="riel" aria-label="Accesos directos">
-  <a href="{% url 'portal:inicio' %}" data-tip="Inicio">{% icono "inicio" %}<span>Inicio</span></a>
-  {% for n in menu_superior %}<a href="{{ n.item.enlace }}" data-tip="{{ n.item.titulo }}"{% if n.item.nueva_pestana %} target="_blank" rel="noopener"{% endif %}>{% icono n.item.icono|default:"flecha" %}<span>{{ n.item.titulo }}</span></a>{% endfor %}
-  <button type="button" data-abrir="buscador" data-tip="Buscar">{% icono "buscar" %}<span>Buscar</span></button>
+  <button class="riel-asa" type="button" aria-expanded="false" aria-controls="riel-lista" aria-label="Accesos directos">{% icono "chevron" %}</button>
+  <div class="riel-lista" id="riel-lista">
+    <a href="{% url 'portal:inicio' %}"{% if request.resolver_match.url_name == 'inicio' %} aria-current="page"{% endif %}>{% icono "inicio" %}<span>Inicio</span></a>
+    {% for n in menu_superior %}{% if n.item.enlace != url_originalidad and n.item.titulo|lower != "originalidad" %}<a href="{{ n.item.enlace }}"{% if n.item.nueva_pestana %} target="_blank" rel="noopener"{% endif %}>{% icono n.item.icono|default:"flecha" %}<span>{{ n.item.titulo }}</span></a>{% endif %}{% endfor %}
+  </div>
 </nav>
 
 <nav class="muelle" aria-label="Accesos rápidos">

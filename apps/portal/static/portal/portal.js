@@ -45,14 +45,27 @@
   const pintarRiel = () => {
     tonoPend = false;
     if (!riel || !d.body.classList.contains("riel-ver") || getComputedStyle(riel).display === "none") return;
-    const x = 37;
-    $$(":scope > a, :scope > button", riel).forEach((b) => {
+    $$(".riel-asa, .riel-lista > a", riel).forEach((b) => {
       const r = b.getBoundingClientRect();
-      const osc = esOscuro(x, r.top + r.height / 2);
+      if (!r.width || getComputedStyle(b).visibility === "hidden") return;
+      const osc = esOscuro(r.left + r.width / 2, r.top + r.height / 2);
       b.classList.toggle("en-oscuro", osc);
       b.classList.toggle("en-claro", !osc);
     });
   };
+  /* En celular el riel es una pestaña: se abre con la asa y se cierra al tocar fuera o con Escape. */
+  const asa = riel && $(".riel-asa", riel);
+  const plegarRiel = (abrir) => {
+    if (!asa) return;
+    riel.classList.toggle("abierto", abrir);
+    asa.setAttribute("aria-expanded", abrir ? "true" : "false");
+    setTimeout(tonoRiel, 480);
+  };
+  if (asa) {
+    asa.addEventListener("click", () => plegarRiel(!riel.classList.contains("abierto")));
+    d.addEventListener("click", (e) => { if (!riel.contains(e.target)) plegarRiel(false); });
+    d.addEventListener("keydown", (e) => { if (e.key === "Escape") plegarRiel(false); });
+  }
   const tonoRiel = () => { if (!tonoPend) { tonoPend = true; requestAnimationFrame(pintarRiel); } };
   const enScroll = () => {
     const y = scrollY, max = raiz.scrollHeight - innerHeight;

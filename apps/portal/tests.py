@@ -149,6 +149,17 @@ class PortalTests(TestCase):
         self.assertNotContains(interior, 'id="barra-sup"')
         self.assertContains(interior, 'id="riel"')
 
+    def test_riel_sin_buscar_ni_originalidad(self):
+        import re
+
+        html = self.get("/").content.decode()
+        riel = re.search(r'<nav class="riel".*?</nav>', html, re.S).group(0)
+        self.assertNotIn("data-abrir", riel)
+        self.assertNotIn("<span>Originalidad</span>", riel)
+        self.assertNotIn("<span>Buscar</span>", riel)
+        self.assertIn("<span>Inicio</span>", riel)
+        self.assertIn("<span>Revista</span>", riel)
+
     def test_migracion_actualiza_portal_ya_cargado(self):
         import importlib
 

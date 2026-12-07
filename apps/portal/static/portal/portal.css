@@ -760,44 +760,31 @@ h1,h2,h3,h4{font-family:var(--f-tit);line-height:1.08;margin:0;text-wrap:balance
    Cada botón contrasta con el fondo que tiene detrás: azul sólido sobre secciones claras
    (en-claro) y blanco sobre secciones azules o fotos (en-oscuro). El cambio de color baja
    en cascada, botón por botón, al cruzar el borde entre secciones. */
-.riel{position:fixed;left:18px;top:50%;z-index:70;display:flex;align-items:center;
-  opacity:0;pointer-events:none;transform:translate(-90px,-50%);transition:opacity .45s,transform .6s var(--ease)}
+.riel{position:fixed;left:0;top:50%;z-index:70;display:flex;
+  opacity:0;pointer-events:none;transform:translate(-70px,-50%);transition:opacity .45s,transform .6s var(--ease)}
 body.riel-ver .riel{opacity:1;pointer-events:auto;transform:translate(0,-50%)}
 body.menu-abierto .riel{opacity:0;pointer-events:none}
-.riel-lista{display:flex;flex-direction:column;gap:10px}
-.riel-lista>a,.riel-asa{--rf:linear-gradient(140deg,#2a74ff,#123f9e);--rc:#fff;--rs:0 12px 24px -10px rgba(18,63,158,.75);
-  position:relative;width:46px;height:46px;padding:0;border:0;border-radius:15px;display:grid;place-items:center;
+.riel-lista{display:flex;flex-direction:column;gap:8px}
+/* Botones pegados al borde izquierdo: esquinas redondeadas solo hacia el contenido. */
+.riel-lista>a{--rf:linear-gradient(140deg,#2a74ff,#123f9e);--rc:#fff;--rs:0 12px 24px -10px rgba(18,63,158,.75);
+  position:relative;width:50px;height:48px;padding:0 0 0 4px;border:0;border-radius:0 16px 16px 0;display:grid;place-items:center;
   background:var(--rf);color:var(--rc);box-shadow:var(--rs),inset 0 0 0 1px rgba(255,255,255,.14);
-  transition:background .5s,color .5s,box-shadow .5s,transform .35s var(--ease)}
-.riel-lista>a.en-oscuro,.riel-asa.en-oscuro{--rf:#fff;--rc:var(--azul);--rs:0 14px 28px -12px rgba(0,0,0,.65)}
-.riel-lista>a:nth-child(2){transition-delay:0s,.04s,.04s,0s}.riel-lista>a:nth-child(3){transition-delay:0s,.08s,.08s,0s}
-.riel-lista>a:nth-child(4){transition-delay:0s,.12s,.12s,0s}.riel-lista>a:nth-child(5){transition-delay:0s,.16s,.16s,0s}
-.riel-asa{display:none}
+  transition:background .5s,color .5s,box-shadow .5s,width .35s var(--ease)}
+.riel-lista>a.en-oscuro{--rf:#fff;--rc:var(--azul);--rs:0 14px 28px -12px rgba(0,0,0,.65)}
+.riel-lista>a:nth-child(2){transition-delay:.04s}.riel-lista>a:nth-child(3){transition-delay:.08s}.riel-lista>a:nth-child(4){transition-delay:.12s}.riel-lista>a:nth-child(5){transition-delay:.16s}
 .riel .ic{width:21px;height:21px;stroke-width:1.9}
-/* Página actual: pastilla dorada al costado. */
-.riel-lista>a[aria-current]::before{content:"";position:absolute;left:-9px;top:50%;width:4px;height:20px;margin-top:-10px;border-radius:4px;background:var(--oro);box-shadow:0 0 0 2px rgba(255,201,40,.25)}
-.riel-lista>a:hover,.riel-lista>a:focus-visible{transform:translateX(4px) scale(1.06);background:var(--oro);color:var(--tinta);transition-delay:0s}
+/* Página actual: franja dorada en el borde. */
+.riel-lista>a[aria-current]::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:4px;border-radius:0 4px 4px 0;background:var(--oro)}
+.riel-lista>a:hover,.riel-lista>a:focus-visible{width:58px;background:var(--oro);color:var(--tinta);transition-delay:0s}
 .riel-lista span{position:absolute;left:calc(100% + 12px);top:50%;white-space:nowrap;padding:7px 13px;border-radius:10px;background:var(--tinta);color:#fff;
   font-size:13px;font-weight:700;line-height:1;opacity:0;transform:translate(-6px,-50%);pointer-events:none;transition:.25s var(--ease);
   box-shadow:0 10px 24px -12px rgba(0,0,0,.6)}
 .riel-lista span::before{content:"";position:absolute;left:-4px;top:50%;width:8px;height:8px;margin-top:-4px;background:inherit;transform:rotate(45deg)}
 .riel-lista>a:hover span,.riel-lista>a:focus-visible span{opacity:1;transform:translate(0,-50%)}
-/* Tableta y celular: el riel se pliega en una pestaña pegada al borde para no tapar el texto. */
-@media (max-width:1299px){
-  .riel-lista{gap:8px}.riel-lista>a{width:44px;height:44px;border-radius:14px}.riel .ic{width:20px;height:20px}
-  .riel{left:0}
-  .riel-asa{display:grid;width:28px;height:58px;border-radius:0 16px 16px 0;transition:background .5s,color .5s,box-shadow .5s,transform .45s var(--ease)}
-  .riel-asa .ic{width:18px;height:18px;transition:transform .45s var(--ease)}
-  .riel-lista{position:absolute;left:10px;top:50%;transform:translate(-80px,-50%);opacity:0;visibility:hidden;
-    transition:transform .45s var(--ease),opacity .3s,visibility .45s}
-  .riel.abierto .riel-lista{transform:translate(0,-50%);opacity:1;visibility:visible}
-  .riel.abierto .riel-asa{transform:translateX(60px);border-radius:16px}
-  .riel.abierto .riel-asa .ic{transform:rotate(180deg)}
-  .riel-lista span{left:calc(100% + 44px)}
-  .riel-lista>a[aria-current]::before{left:-7px}
-}
+@media (max-width:1180px){.riel-lista{gap:6px}.riel-lista>a{width:42px;height:42px;border-radius:0 14px 14px 0}.riel .ic{width:19px;height:19px}}
+@media (max-width:640px){.riel-lista>a{width:36px;height:40px;padding-left:2px}.riel .ic{width:18px;height:18px}}
 @media (hover:none){.riel-lista span{display:none}}
-@media (prefers-reduced-motion:reduce){.riel,.riel-lista,.riel-lista>a,.riel-asa{transition:opacity .2s}}
+@media (prefers-reduced-motion:reduce){.riel,.riel-lista>a{transition:opacity .2s}}
 
 /* Menú en tableta y celular: filas a todo el ancho y marca legible sobre el fondo azul noche. */
 @media (max-width:1180px){

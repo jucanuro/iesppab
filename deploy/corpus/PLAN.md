@@ -78,7 +78,8 @@ grep -E '^\[' ~/cosecha.log | tail
 
 - Respeta robots.txt y pausas por repositorio; si un repositorio se cae, espera
   15 min y sigue (hasta 4 veces). Si aun así se detiene, repite el mismo comando.
-- ALICIA excluye por defecto UCV, UNE, USIL, PUCP y UNI (bloquean descargas).
+- ALICIA busca por área OCDE 5.03.01 (Educación general, ~30 000 tesis); la materia libre "educación" solo daba ~670.
+- ALICIA excluye por defecto UCV, UNE, USIL, PUCP (tesis. y repositorio.) y UNI (bloquean descargas o dan 404).
 - Al terminar, `venv/bin/python manage.py estado_corpus` y prueba con los 4
   documentos del set de control.
 

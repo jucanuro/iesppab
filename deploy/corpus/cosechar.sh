@@ -4,7 +4,7 @@
 #
 #   tmux new -s cosecha
 #   bash deploy/corpus/cosechar.sh upeu 1000       # UPeU (≈ 900 tesis, ~4 h)
-#   bash deploy/corpus/cosechar.sh alicia 1000     # ALICIA educación (≈ 1 000, ~5 h)
+#   bash deploy/corpus/cosechar.sh alicia 3000     # ALICIA, área OCDE Educación general (~30 000 fichas)
 #   (salir sin cortar: Ctrl+b y luego d · volver: tmux attach -t cosecha)
 #   Avance: grep -E '^\[|ok|Error' ~/cosecha.log | tail
 set -uo pipefail

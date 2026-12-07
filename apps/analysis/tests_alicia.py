@@ -106,8 +106,14 @@ class AliciaParseTests(SimpleTestCase):
     def test_query_filters_thesis_spanish_open_access(self) -> None:
         params = AliciaQuery(institutions=("EESPPM",), year_to=2021).params(page=2)
 
-        self.assertEqual(params["lookfor"], "educación")
-        self.assertEqual(params["type"], "Subject")
+        self.assertEqual(params["lookfor"], "")
+        self.assertEqual(params["type"], "AllFields")
+        self.assertIn(
+            '~topic:"https://purl.org/pe-repo/ocde/ford#5.03.01"', params["filter[]"]
+        )
+        self.assertIn(
+            '~topic:"http://purl.org/pe-repo/ocde/ford#5.03.01"', params["filter[]"]
+        )
         self.assertEqual(params["page"], 2)
         self.assertIn('~format:"bachelorThesis"', params["filter[]"])
         self.assertIn('language:"spa"', params["filter[]"])

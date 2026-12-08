@@ -1,4 +1,5 @@
-{% load portal %}<section class="pcab">
+{% load portal %}<section class="pcab{% if foto %} con-foto{% endif %}">
+  {% if foto %}<img class="pcab-foto" src="{{ foto }}" alt="">{% endif %}
   <div class="pcab-fondo" aria-hidden="true"></div>
   <div class="cont pcab-in">
     <nav class="migas" aria-label="Ruta"><a href="{% url 'portal:inicio' %}">Inicio</a>{% if seccion %} {% icono "chevron" "ic-mini" %} <span>{{ seccion }}</span>{% endif %}</nav>

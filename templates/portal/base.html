@@ -14,7 +14,7 @@
 <meta property="og:title" content="{% block og_titulo %}{{ sitio.nombre }}{% endblock %}">
 <meta property="og:description" content="Formación de docentes de Educación Inicial en San Miguel, Cajamarca.">
 <meta property="og:url" content="{{ url_canonica }}">
-<meta property="og:image" content="{{ url_base }}{% static 'portal/compartir.jpg' %}">
+<meta property="og:image" content="{{ url_base }}{% if sitio.imagen_compartir %}{{ sitio.imagen_compartir.url }}{% else %}{% static 'portal/compartir.jpg' %}{% endif %}">
 <meta name="twitter:card" content="summary_large_image">
 {% if request.es_portal %}<script type="application/ld+json">{{ ld_json }}</script>{% endif %}
 <link rel="icon" href="{% if sitio.logo %}{{ sitio.logo.url }}{% else %}{% static 'portal/logo.png' %}{% endif %}">

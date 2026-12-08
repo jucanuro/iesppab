@@ -1,10 +1,14 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponseRedirect
+from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html
 
+from . import medios
+from .exceptions import MedioInvalidoError
 from .models import (
+    Acceso, Medios,
     Beneficio, CategoriaNoticia, Cifra, ConfiguracionSitio, Diapositiva, Documento, EnlaceInteres, Etapa,
     FotoGaleria, GrupoDirectorio, Hito, MensajeContacto, MenuItem, Noticia, Pagina, Persona, Plataforma,
 )
@@ -14,10 +18,61 @@ def miniatura(url):
     return format_html('<img src="{}" style="height:44px;border-radius:6px">', url) if url else "—"
 
 
+@admin.register(Medios)
+class MediosAdmin(admin.ModelAdmin):
+    """Una sola pantalla para subir o cambiar las fotos y videos de todo el sitio."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.has_perm("portal.change_configuracionsitio")
+
+    has_change_permission = has_view_permission
+
+    def has_module_permission(self, request):
+        return self.has_view_permission(request)
+
+    def changelist_view(self, request, extra_context=None):
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        if request.method == "POST":
+            try:
+                messages.success(request, self._accion(request))
+            except MedioInvalidoError as exc:
+                messages.error(request, str(exc))
+            seccion = request.POST.get("seccion", "galeria")
+            ancla = seccion if seccion.isalpha() else ""
+            return HttpResponseRedirect(f"{request.path}#{ancla}")
+        return TemplateResponse(request, "admin/portal/medios.html", {
+            **self.admin_site.each_context(request),
+            "title": "Imágenes y videos del sitio",
+            "secciones": medios.secciones(),
+            "puede_editar": True,
+        })
+
+    def _accion(self, request) -> str:
+        accion = request.POST.get("accion", "")
+        archivo = request.FILES.get("archivo")
+        if accion == "subir":
+            return f"Archivo actualizado en «{medios.guardar(request.POST.get('clave'), archivo)}»."
+        if accion == "quitar":
+            return f"Archivo quitado de «{medios.quitar(request.POST.get('clave'))}»."
+        if accion == "nueva":
+            return f"Foto «{medios.agregar_foto_galeria(request.POST.get('titulo'), archivo)}» agregada."
+        if accion in ("mostrar", "ocultar"):
+            medios.mostrar_en_galeria(request.POST.get("pk"), accion == "mostrar")
+            return "Galería actualizada."
+        raise MedioInvalidoError("Acción no reconocida.")
+
+
 @admin.register(ConfiguracionSitio)
 class ConfiguracionSitioAdmin(admin.ModelAdmin):
     fieldsets = (
-        ("Identidad", {"fields": ("nombre", "nombre_corto", "subtitulo", "logo")}),
+        ("Identidad", {"fields": ("nombre", "nombre_corto", "subtitulo", "logo", "imagen_compartir")}),
         ("Contacto", {"fields": ("direccion", "telefono", "horario", "correo_direccion",
                                  "correo_secretaria", "mapa_consulta", "miembro_de")}),
         ("Redes sociales", {"fields": ("facebook", "youtube", "tiktok", "whatsapp")}),
@@ -156,6 +211,7 @@ class PersonaAdmin(admin.ModelAdmin):
 
 
 for modelo, campos in (
+    (Acceso, ("titulo", "url", "orden", "visible")),
     (Cifra, ("__str__", "orden")),
     (Beneficio, ("titulo", "icono", "orden")),
     (Etapa, ("titulo", "icono", "orden")),

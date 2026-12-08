@@ -21,6 +21,11 @@ lo apaga. Enlace del botón Originalidad: `PORTAL_URL_ORIGINALIDAD`.
 
 ## Administración
 
+**★ Imágenes y videos del sitio** (primer lugar para cambiar fotos): una sola pantalla en
+`https://<dominio principal>/admin/portal/medios/`, ordenada como la página. Usar el admin del dominio
+principal: en el de originalidad las miniaturas no se ven. Los videos admiten hasta 15 MB.
+El directorio se arma en «directorio: grupos» y «directorio: personas».
+
 Todo se edita en `/admin/` › «Sitio web institucional»: configuración (contacto, redes, mensaje y video de
 la directora), menú (pestaña › columna › enlace), páginas con sus PDF, portada (imagen o video MP4),
 noticias, galería, directorio, cifras, recorrido, plataformas, historia y mensajes recibidos.

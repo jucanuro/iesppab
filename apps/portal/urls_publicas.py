@@ -4,6 +4,14 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
+from apps.accounts.admin_forms import InstitutionalAdminAuthenticationForm
+
+# Mismo encabezado y mismo acceso (usuario o correo) que el admin de originalidad.
+admin.site.site_header = 'IESPP "Alfonso Barrantes Lingán" · Administración'
+admin.site.site_title = "Administración IESPP ABL"
+admin.site.index_title = "Panel de administración"
+admin.site.login_form = InstitutionalAdminAuthenticationForm
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("apps.portal.urls", namespace="portal")),
@@ -16,3 +24,5 @@ if settings.DEBUG:
     )
 
 handler404 = "apps.portal.views.no_encontrado"
+# Las plantillas 403 de originalidad enlazan rutas que no existen en este dominio.
+handler403 = "apps.portal.views.sin_permiso"

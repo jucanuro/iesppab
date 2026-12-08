@@ -192,7 +192,7 @@ class Command(BaseCommand):
     def handle(self, *args, reiniciar=False, **kw):
         if reiniciar:
             for modelo in (m.MenuItem, m.Documento, m.Pagina, m.Diapositiva, m.Noticia, m.CategoriaNoticia,
-                           m.FotoGaleria, m.Persona, m.GrupoDirectorio, m.Cifra, m.Beneficio, m.Etapa, m.Plataforma, m.Hito,
+                           m.FotoGaleria, m.Persona, m.GrupoDirectorio, m.Cifra, m.Beneficio, m.Etapa, m.Plataforma, m.Hito, m.Acceso,
                            m.EnlaceInteres):
                 modelo.objects.all().delete()
         orig = settings.PORTAL_URL_ORIGINALIDAD
@@ -224,6 +224,7 @@ class Command(BaseCommand):
         m.Pagina.objects.filter(slug="directorio", resumen="").update(
             resumen="Conoce a quienes dirigen, enseñan y atienden en el instituto.")
         m.Pagina.objects.filter(slug="directorio", contenido=" ").update(contenido="")
+        import_module("apps.portal.migrations.0010_accesos_datos").aplicar(apps, None)
         # Mismos ajustes que la migración 0005 hace en portales ya cargados.
         import_module("apps.portal.migrations.0005_menu_pedido_0812").aplicar(apps, None)
         self.stdout.write(self.style.SUCCESS("Portal cargado."))

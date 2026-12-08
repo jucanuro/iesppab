@@ -3,10 +3,9 @@
 {% block title %}{{ pagina.titulo }} · {{ sitio.nombre }}{% endblock %}
 {% block descripcion %}{{ pagina.resumen|default:pagina.titulo }}{% endblock %}
 {% block contenido %}
-{% include "portal/_cabecera_interior.html" with titulo=pagina.titulo seccion=pagina.seccion resumen=pagina.resumen icono=pagina.icono %}
+{% include "portal/_cabecera_interior.html" with titulo=pagina.titulo seccion=pagina.seccion resumen=pagina.resumen icono=pagina.icono foto=url_cabecera %}
 <div class="cont pagina-grid sin-lateral{% if pagina.plantilla == "directorio" %} ancha{% endif %}">
   <article class="prosa"{% if pagina.plantilla != "directorio" %} data-revelar{% endif %}>
-    {% if pagina.portada %}<img class="pagina-portada" src="{{ pagina.portada.url }}" alt="">{% endif %}
     {{ pagina.contenido|safe }}
 
     {% if pagina.plantilla == "historia" %}

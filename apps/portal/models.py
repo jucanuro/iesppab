@@ -14,7 +14,19 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 IMAGENES = FileExtensionValidator(["jpg", "jpeg", "png", "webp"])
-VIDEOS = FileExtensionValidator(["mp4", "webm"])
+_EXTENSION_VIDEO = FileExtensionValidator(["mp4", "webm"])
+MAX_VIDEO_MB = 15
+
+
+def VIDEOS(archivo):
+    """Extensión MP4/WebM y peso razonable para la web."""
+    _EXTENSION_VIDEO(archivo)
+    try:
+        peso = archivo.size
+    except (OSError, ValueError):  # el archivo ya guardado no está en disco
+        return
+    if peso > MAX_VIDEO_MB * 1024 * 1024:
+        raise ValidationError(f"El video no debe superar los {MAX_VIDEO_MB} MB.")
 PDF = FileExtensionValidator(["pdf"])
 
 ICONOS = [
@@ -98,6 +110,9 @@ class ConfiguracionSitio(models.Model):
     mensaje_video = models.FileField(upload_to="portal/videos/", blank=True, validators=[VIDEOS])
     mensaje_video_url = models.URLField(
         "video del mensaje (YouTube)", blank=True, help_text="Se usa si no se sube un archivo."
+    )
+    imagen_compartir = models.ImageField(
+        "imagen al compartir en redes", upload_to="portal/sitio/", blank=True, validators=[IMAGENES]
     )
     actualizado = models.DateTimeField(auto_now=True)
 
@@ -478,6 +493,40 @@ class Cifra(models.Model):
 
     def __str__(self):
         return f"{self.prefijo}{self.valor}{self.sufijo} {self.etiqueta}"
+
+
+class Acceso(models.Model):
+    """Tarjetas con foto que van justo debajo de la portada."""
+
+    titulo = models.CharField(max_length=60)
+    subtitulo = models.CharField(max_length=60, blank=True)
+    url = models.CharField("URL", max_length=300, help_text="Ruta (/p/admision-2027-i/) o enlace completo.")
+    icono = models.CharField("ícono", max_length=20, choices=ICONOS, default="flecha")
+    imagen = models.ImageField(upload_to="portal/accesos/", blank=True, validators=[IMAGENES])
+    imagen_url = models.URLField("imagen externa", blank=True)
+    orden = _orden()
+    visible = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["orden", "id"]
+        verbose_name = "acceso de portada"
+        verbose_name_plural = "portada: accesos bajo el video"
+
+    def __str__(self):
+        return self.titulo
+
+    @property
+    def foto(self) -> str:
+        return self.imagen.url if self.imagen else self.imagen_url
+
+
+class Medios(ConfiguracionSitio):
+    """Solo existe para mostrar «Imágenes y videos» en el menú del admin."""
+
+    class Meta:
+        proxy = True
+        verbose_name = "imágenes y videos"
+        verbose_name_plural = "★ Imágenes y videos del sitio"
 
 
 class Beneficio(models.Model):

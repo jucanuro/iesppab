@@ -11,6 +11,7 @@ from django.views.decorators.http import require_http_methods
 from . import services
 from .exceptions import MensajeInvalidoError
 from .models import (
+    Acceso,
     Beneficio, CategoriaNoticia, Cifra, Diapositiva, Etapa, FotoGaleria, Hito, Noticia,
     GrupoDirectorio, Pagina, Persona,
 )
@@ -22,7 +23,8 @@ def inicio(request):
         "beneficios": Beneficio.objects.all(),
         "etapas": Etapa.objects.all(),
         "cifras": Cifra.objects.all(),
-        "galeria": FotoGaleria.objects.filter(visible=True)[:7],
+        "galeria": FotoGaleria.objects.filter(visible=True),
+        "accesos": Acceso.objects.filter(visible=True),
         "noticias": Noticia.objects.filter(publicada=True).select_related("categoria")[:4],
     })
 
@@ -45,6 +47,7 @@ def pagina(request, slug):
 def _ctx_pagina(pag, **extra):
     ctx = {
         "pagina": pag,
+        "url_cabecera": pag.portada.url if pag.portada else "",
         "documentos": pag.documentos.filter(publicado=True),
         **extra,
     }
@@ -108,6 +111,10 @@ def sitemap(request):
         f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{cuerpo}</urlset>',
         content_type="application/xml",
     )
+
+
+def sin_permiso(request, exception=None):
+    return HttpResponse("No tienes permiso para ver esta página.", status=403)
 
 
 def no_encontrado(request, exception=None):

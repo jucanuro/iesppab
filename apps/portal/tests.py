@@ -195,7 +195,7 @@ class PortalTests(TestCase):
         self.assertContains(r, "btn-contacto")
         self.assertNotContains(r, "apps-panel")
         self.assertNotContains(r, "btn-originalidad")
-        self.assertContains(r, 'class="flotantes"')
+        self.assertNotContains(r, 'class="flotantes"')  # a la derecha ya no hay botones
 
     def test_enlaces_solo_en_inicio_y_sin_menu_lateral(self):
         self.assertContains(self.get("/"), "cinta-pista")

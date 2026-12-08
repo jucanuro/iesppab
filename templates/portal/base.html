@@ -182,13 +182,6 @@ cabecera y en el muelle. Va pegado al borde izquierdo; en celular y tableta se p
   <button type="button" id="muelle-menu">{% icono "menu" %}<span>Menú</span></button>
 </nav>
 
-<nav class="flotantes" aria-label="Accesos principales">
-  <a href="{% url 'portal:pagina' 'mesa-de-partes-virtual' %}" aria-label="Mesa de partes virtual" title="Mesa de partes virtual">{% icono "archivo" %}</a>
-  <a href="{% url 'portal:pagina' 'plataforma-eva' %}" aria-label="Plataforma EVA" title="Plataforma EVA">{% icono "pantalla" %}</a>
-  <a href="{{ url_revista }}" aria-label="Revista" title="Revista"{% if url_revista|slice:":4" == "http" %} target="_blank" rel="noopener"{% endif %}>{% icono "revista" %}</a>
-  <a href="{{ url_originalidad }}" target="_blank" rel="noopener" aria-label="Originalidad" title="Originalidad">{% icono "lupa" %}</a>
-</nav>
-
 <button class="subir" id="subir" type="button" aria-label="Volver arriba">{% icono "subir" %}</button>
 {% if sitio.whatsapp %}<a class="wsp" href="https://wa.me/{{ sitio.whatsapp }}" target="_blank" rel="noopener" aria-label="WhatsApp">{% icono "whatsapp" %}</a>{% endif %}
 

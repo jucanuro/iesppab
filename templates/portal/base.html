@@ -170,7 +170,7 @@ cabecera y en el muelle. Va pegado al borde izquierdo; en celular y tableta se p
   <button class="riel-asa" type="button" aria-expanded="false" aria-controls="riel-lista" aria-label="Accesos directos">{% icono "chevron" %}</button>
   <div class="riel-lista" id="riel-lista">
     <a href="{% url 'portal:inicio' %}"{% if request.resolver_match.url_name == 'inicio' %} aria-current="page"{% endif %}>{% icono "inicio" %}<span>Inicio</span></a>
-    {% for n in menu_superior %}{% if n.item.enlace != url_originalidad and n.item.titulo|lower != "originalidad" %}<a href="{{ n.item.enlace }}"{% if n.item.nueva_pestana %} target="_blank" rel="noopener"{% endif %}>{% icono n.item.icono|default:"flecha" %}<span>{{ n.item.titulo }}</span></a>{% endif %}{% endfor %}
+    {% for n in menu_superior %}<a href="{{ n.item.enlace }}"{% if n.item.nueva_pestana %} target="_blank" rel="noopener"{% endif %}>{% icono n.item.icono|default:"flecha" %}<span>{{ n.item.titulo }}</span></a>{% endfor %}
   </div>
 </nav>
 
@@ -180,13 +180,6 @@ cabecera y en el muelle. Va pegado al borde izquierdo; en celular y tableta se p
   <a class="centro" href="{{ url_originalidad }}" target="_blank" rel="noopener">{% icono "lupa" %}<span>Originalidad</span></a>
   <a href="{% url 'portal:pagina' 'mesa-de-partes-virtual' %}">{% icono "archivo" %}<span>Trámites</span></a>
   <button type="button" id="muelle-menu">{% icono "menu" %}<span>Menú</span></button>
-</nav>
-
-<nav class="flotantes" aria-label="Accesos principales">
-  <a href="{% url 'portal:pagina' 'mesa-de-partes-virtual' %}" aria-label="Mesa de partes virtual" title="Mesa de partes virtual">{% icono "archivo" %}</a>
-  <a href="{% url 'portal:pagina' 'plataforma-eva' %}" aria-label="Plataforma EVA" title="Plataforma EVA">{% icono "pantalla" %}</a>
-  <a href="{{ url_revista }}" aria-label="Revista" title="Revista"{% if url_revista|slice:":4" == "http" %} target="_blank" rel="noopener"{% endif %}>{% icono "revista" %}</a>
-  <a href="{{ url_originalidad }}" target="_blank" rel="noopener" aria-label="Originalidad" title="Originalidad">{% icono "lupa" %}</a>
 </nav>
 
 <button class="subir" id="subir" type="button" aria-label="Volver arriba">{% icono "subir" %}</button>

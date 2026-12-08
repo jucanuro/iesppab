@@ -149,13 +149,14 @@ class PortalTests(TestCase):
         self.assertNotContains(interior, 'id="barra-sup"')
         self.assertContains(interior, 'id="riel"')
 
-    def test_riel_sin_buscar_ni_originalidad(self):
+    def test_riel_con_originalidad_y_sin_buscar(self):
         import re
 
         html = self.get("/").content.decode()
         riel = re.search(r'<nav class="riel".*?</nav>', html, re.S).group(0)
         self.assertNotIn("data-abrir", riel)
-        self.assertNotIn("<span>Originalidad</span>", riel)
+        self.assertIn("<span>Originalidad</span>", riel)
+        self.assertIn("originalidad.iesp-alfonsobarranteslingan.edu.pe", riel)
         self.assertNotIn("<span>Buscar</span>", riel)
         self.assertIn("<span>Inicio</span>", riel)
         self.assertIn("<span>Revista</span>", riel)
@@ -194,7 +195,7 @@ class PortalTests(TestCase):
         self.assertContains(r, "btn-contacto")
         self.assertNotContains(r, "apps-panel")
         self.assertNotContains(r, "btn-originalidad")
-        self.assertContains(r, 'class="flotantes"')
+        self.assertNotContains(r, 'class="flotantes"')  # a la derecha ya no hay botones
 
     def test_enlaces_solo_en_inicio_y_sin_menu_lateral(self):
         self.assertContains(self.get("/"), "cinta-pista")

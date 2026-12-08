@@ -915,3 +915,17 @@ body.menu-abierto .riel-der{display:none}
 .riel-lista>a .ic,.riel-der a .ic{width:29px;height:29px;stroke-width:2;fill-opacity:.5}
 @media (max-width:1180px){.riel-lista>a,.riel-der a{width:46px;height:46px}.riel-lista>a:hover,.riel-der a:hover{width:50px}.riel-lista>a .ic,.riel-der a .ic{width:23px;height:23px}}
 @media (max-width:640px){.riel-der a{width:40px;height:42px}.riel-der a:hover{width:44px}.riel-der a .ic{width:20px;height:20px}}
+
+/* =========== v10: color pleno =========== */
+.c-inicio{--ci:#ffffff;--co:#1458ff}
+.c-revista{--ci:#ff9500;--co:#f07800}
+.c-lupa{--ci:#ffd500;--co:#e0a800}
+.c-archivo{--ci:#00e676;--co:#00a854}
+.c-persona{--ci:#29c5ff;--co:#0091ea}
+.c-flecha{--ci:#c77dff;--co:#7b2ff7}
+.c-mesa{--ci:#ff5252;--co:#e5252a}
+.c-eva{--ci:#00e5ff;--co:#0097a7}
+.riel-lista>a .ic.solido,.riel-der a .ic.solido{stroke:none;fill:currentColor;fill-opacity:1;width:30px;height:30px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.28))}
+.riel-lista>a:hover .ic.solido,.riel-lista>a:focus-visible .ic.solido,.riel-der a:hover .ic.solido,.riel-der a:focus-visible .ic.solido{filter:none}
+@media (max-width:1180px){.riel-lista>a .ic.solido,.riel-der a .ic.solido{width:24px;height:24px}}
+@media (max-width:640px){.riel-der a .ic.solido{width:21px;height:21px}}

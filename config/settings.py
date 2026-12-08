@@ -489,6 +489,12 @@ SECURE_HSTS_PRELOAD = env_bool(
 )
 
 
+# HSTS se activa solo para cada host (SECURE_HSTS_SECONDS). A propósito NO se
+# extiende a todos los subdominios ni se inscribe en la lista «preload»: obligaría
+# a HTTPS a cPanel, correo u otros subdominios y es muy difícil de revertir.
+SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
+
+
 DATA_UPLOAD_MAX_MEMORY_SIZE = env_int(
     "DATA_UPLOAD_MAX_MEMORY_SIZE",
     52428800,

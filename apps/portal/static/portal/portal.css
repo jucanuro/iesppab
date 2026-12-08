@@ -876,3 +876,42 @@ body.menu-abierto .riel{opacity:0;pointer-events:none}
 .pcab-foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .pcab.con-foto .pcab-fondo{background:linear-gradient(90deg,rgba(6,16,46,.92),rgba(6,16,46,.45))}
 .pcab.con-foto .pcab-fondo::after,.pcab.con-foto .pcab-ic{display:none}
+
+/* =========== v9: íconos a color en ambos lados =========== */
+/* Cada acceso tiene su color: --ci sobre botón azul, --co (más intenso) sobre botón blanco. */
+.c-inicio{--ci:#ffffff;--co:#1348c4}
+.c-revista{--ci:#ffb02e;--co:#d97706}
+.c-lupa{--ci:#ffe14d;--co:#b88a00}
+.c-archivo{--ci:#34e0a1;--co:#0b8f63}
+.c-persona{--ci:#8fd3ff;--co:#0a78c2}
+.c-flecha{--ci:#d5b8ff;--co:#6d3fd1}
+.c-mesa{--ci:#ff9d8a;--co:#d6402a}
+.c-eva{--ci:#7ff0ff;--co:#0e7f93}
+.riel-lista>a .ic,.riel-der a .ic{width:25px;height:25px;color:var(--ci,#fff);fill:currentColor;fill-opacity:.32;transition:color .5s,transform .35s var(--ease)}
+.riel-lista>a.en-oscuro .ic,.riel-der a.en-oscuro .ic{color:var(--co,#1348c4)}
+.riel-lista>a:hover .ic,.riel-lista>a:focus-visible .ic,.riel-der a:hover .ic,.riel-der a:focus-visible .ic{color:var(--tinta);transform:scale(1.14)}
+/* Riel derecho: mismo aspecto y efectos que el izquierdo, en espejo. */
+.riel-der{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:70;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.riel-der a{--rf:linear-gradient(220deg,#2a74ff,#123f9e);--rs:0 12px 24px -10px rgba(18,63,158,.75);position:relative;width:50px;height:48px;padding-right:4px;border-radius:16px 0 0 16px;display:grid;place-items:center;
+  background:var(--rf);color:#fff;box-shadow:var(--rs),inset 0 0 0 1px rgba(255,255,255,.14);transition:background .5s,box-shadow .5s,width .35s var(--ease)}
+.riel-der a.en-oscuro{--rf:#fff;--rs:0 14px 28px -12px rgba(0,0,0,.65)}
+.riel-der a:hover,.riel-der a:focus-visible{width:58px;background:var(--oro)}
+.riel-der span{position:absolute;right:calc(100% + 12px);top:50%;white-space:nowrap;padding:7px 13px;border-radius:10px;background:var(--tinta);color:#fff;font-size:13px;font-weight:700;line-height:1;opacity:0;transform:translate(6px,-50%);pointer-events:none;transition:.25s var(--ease);box-shadow:0 10px 24px -12px rgba(0,0,0,.6)}
+.riel-der span::before{content:"";position:absolute;right:-4px;top:50%;width:8px;height:8px;margin-top:-4px;background:inherit;transform:rotate(45deg)}
+.riel-der a:hover span,.riel-der a:focus-visible span{opacity:1;transform:translate(0,-50%)}
+body.menu-abierto .riel-der{display:none}
+@media (max-width:1180px){
+  .riel-lista>a .ic,.riel-der a .ic{width:21px;height:21px}
+  .riel-der a{width:44px;height:44px;border-radius:14px 0 0 14px}
+}
+@media (max-width:640px){.riel-der{top:auto;bottom:calc(158px + env(safe-area-inset-bottom,0px));transform:none;gap:6px}.riel-der a{width:36px;height:38px}.riel-der a:hover{width:40px}.riel-der a .ic{width:18px;height:18px}}
+@media (hover:none){.riel-der span{display:none}}
+/* Botones más grandes, azul profundo e íconos intensos. */
+.riel-lista>a,.riel-der a{width:58px;height:56px}
+.riel-lista>a{--rf:linear-gradient(140deg,#24429c,#172c70)}
+.riel-der a{--rf:linear-gradient(220deg,#24429c,#172c70)}
+.riel-lista>a.en-oscuro{--rf:#fff}.riel-der a.en-oscuro{--rf:#fff}
+.riel-lista>a:hover,.riel-lista>a:focus-visible,.riel-der a:hover,.riel-der a:focus-visible{width:66px}
+.riel-lista>a .ic,.riel-der a .ic{width:29px;height:29px;stroke-width:2;fill-opacity:.5}
+@media (max-width:1180px){.riel-lista>a,.riel-der a{width:46px;height:46px}.riel-lista>a:hover,.riel-der a:hover{width:50px}.riel-lista>a .ic,.riel-der a .ic{width:23px;height:23px}}
+@media (max-width:640px){.riel-der a{width:40px;height:42px}.riel-der a:hover{width:44px}.riel-der a .ic{width:20px;height:20px}}

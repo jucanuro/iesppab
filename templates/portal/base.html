@@ -169,9 +169,15 @@ cabecera y en el muelle. Va pegado al borde izquierdo; en celular y tableta se p
 <nav class="riel" id="riel" aria-label="Accesos directos">
   <button class="riel-asa" type="button" aria-expanded="false" aria-controls="riel-lista" aria-label="Accesos directos">{% icono "chevron" %}</button>
   <div class="riel-lista" id="riel-lista">
-    <a href="{% url 'portal:inicio' %}"{% if request.resolver_match.url_name == 'inicio' %} aria-current="page"{% endif %}>{% icono "inicio" %}<span>Inicio</span></a>
-    {% for n in menu_superior %}<a href="{{ n.item.enlace }}"{% if n.item.nueva_pestana %} target="_blank" rel="noopener"{% endif %}>{% icono n.item.icono|default:"flecha" %}<span>{{ n.item.titulo }}</span></a>{% endfor %}
+    <a class="c-inicio" href="{% url 'portal:inicio' %}"{% if request.resolver_match.url_name == 'inicio' %} aria-current="page"{% endif %}>{% icono "inicio" %}<span>Inicio</span></a>
+    {% for n in menu_superior %}<a class="c-{{ n.item.icono|default:'flecha' }}" href="{{ n.item.enlace }}"{% if n.item.nueva_pestana %} target="_blank" rel="noopener"{% endif %}>{% icono n.item.icono|default:"flecha" %}<span>{{ n.item.titulo }}</span></a>{% endfor %}
   </div>
+</nav>
+
+{# Derecha: solo lo que no está en el riel izquierdo, para no repetir accesos. #}
+<nav class="riel-der" id="riel-der" aria-label="Trámites y aula virtual">
+  <a class="c-mesa" href="{% url 'portal:pagina' 'mesa-de-partes-virtual' %}">{% icono "correo" %}<span>Mesa de partes virtual</span></a>
+  <a class="c-eva" href="{% url 'portal:pagina' 'plataforma-eva' %}">{% icono "birrete" %}<span>Plataforma EVA</span></a>
 </nav>
 
 <nav class="muelle" aria-label="Accesos rápidos">

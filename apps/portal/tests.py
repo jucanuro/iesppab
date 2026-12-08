@@ -177,3 +177,136 @@ class PortalTests(TestCase):
         self.assertEqual(EnlaceInteres.objects.filter(titulo="CONCYTEC").count(), 1)
         self.assertIn("PNP San Miguel", ConfiguracionSitio.actual().miembro_de)
         self.assertEqual(MenuItem.objects.get(ubicacion="superior", titulo="Revista").icono, "revista")
+
+    def test_menu_pedido_0812(self):
+        principal = MenuItem.objects.filter(ubicacion="principal", visible=True)
+        self.assertFalse(principal.filter(titulo="Noticias", padre=None).exists())
+        self.assertTrue(principal.filter(titulo="Noticias", padre__titulo="De interés").exists())
+        entorno = principal.filter(padre__titulo="Entorno virtual").order_by("orden")
+        self.assertEqual([i.titulo for i in entorno],
+                         ["Plataforma EVA", "Mesa de partes virtual", "Biblioteca virtual"])
+        self.assertEqual(
+            list(MenuItem.objects.filter(ubicacion="superior", padre__titulo="Intranet")
+                 .order_by("orden").values_list("titulo", flat=True)),
+            ["Estudiantes", "Docentes", "Administrativos"],
+        )
+        r = self.get("/")
+        self.assertContains(r, "btn-contacto")
+        self.assertNotContains(r, "apps-panel")
+        self.assertNotContains(r, "btn-originalidad")
+        self.assertContains(r, 'class="flotantes"')
+
+    def test_enlaces_solo_en_inicio_y_sin_menu_lateral(self):
+        self.assertContains(self.get("/"), "cinta-pista")
+        interior = self.get("/p/directorio/")
+        self.assertNotContains(interior, "cinta-pista")
+        self.assertNotContains(interior, 'class="lateral"')
+        self.assertNotContains(self.get("/noticias/"), "cinta-pista")
+        self.assertContains(self.get("/p/intranet-docentes/"), "se habilitará pronto")
+
+    def test_migracion_0812_es_idempotente(self):
+        import importlib
+
+        from django.apps import apps as registro
+
+        mig = importlib.import_module("apps.portal.migrations.0005_menu_pedido_0812")
+        n = MenuItem.objects.count()
+        mig.aplicar(registro, None)
+        self.assertEqual(MenuItem.objects.count(), n)
+
+    def test_directorio_administrable(self):
+        from .models import GrupoDirectorio, Persona
+
+        grupo = GrupoDirectorio.objects.create(nombre="Consejo estudiantil", orden=9)
+        Persona.objects.create(nombre="Ana Prueba", cargo="Delegada", grupo=grupo, resena="Reseña breve")
+        r = self.get("/p/directorio/")
+        self.assertContains(r, "Consejo estudiantil")
+        self.assertContains(r, "Avatar de Ana Prueba")
+        self.assertContains(r, "Reseña breve")
+        self.assertNotContains(r, "Personal administrativo")  # grupo sin personas no se muestra
+        self.assertNotContains(r, "Descripción de Directorio")
+
+    def test_admin_directorio(self):
+        from django.contrib.auth import get_user_model
+
+        self.client.force_login(get_user_model().objects.create_superuser("j", "j@example.com", "clave-larga-123"))
+        for url in ["/admin/portal/persona/", "/admin/portal/persona/add/", "/admin/portal/grupodirectorio/"]:
+            self.assertEqual(self.get(url).status_code, 200, url)
+
+    def _admin(self):
+        from django.contrib.auth import get_user_model
+
+        self.client.force_login(get_user_model().objects.create_superuser("m", "m@example.com", "clave-larga-123"))
+
+    def _png(self, nombre="foto.png"):
+        from io import BytesIO
+
+        from PIL import Image
+
+        buf = BytesIO()
+        Image.new("RGB", (40, 30), "blue").save(buf, "PNG")
+        return SimpleUploadedFile(nombre, buf.getvalue(), content_type="image/png")
+
+    def _post(self, **datos):
+        return self.client.post("/admin/portal/medios/", datos, HTTP_HOST=HOST, follow=True)
+
+    def test_medios_pantalla_y_subida(self):
+        from .models import Acceso, FotoGaleria
+
+        self._admin()
+        r = self.get("/admin/portal/medios/")
+        for texto in ("Video y foto de portada", "Accesos bajo el video", "Galería de instalaciones",
+                      "Imagen de cabecera de cada página", "Logos de enlaces de interés"):
+            self.assertContains(r, texto)
+        from . import medios
+
+        videos = {e["clave"].split(":")[2] for s in medios.secciones() for e in s["espacios"] if e["es_video"]}
+        self.assertEqual(videos, {"video", "mensaje_video"})
+        acceso = Acceso.objects.first()
+        self._post(accion="subir", clave=f"acceso:{acceso.pk}:imagen", archivo=self._png(), seccion="accesos")
+        acceso.refresh_from_db()
+        self.assertTrue(acceso.imagen)
+        self.assertContains(self.get("/"), acceso.imagen.url)
+        self._post(accion="quitar", clave=f"acceso:{acceso.pk}:imagen")
+        acceso.refresh_from_db()
+        self.assertFalse(acceso.imagen)
+        n = FotoGaleria.objects.count()
+        self._post(accion="nueva", titulo="Patio nuevo", archivo=self._png())
+        self.assertEqual(FotoGaleria.objects.count(), n + 1)
+        self.assertContains(self.get("/"), "Patio nuevo")
+        self._post(accion="ocultar", pk=FotoGaleria.objects.get(titulo="Patio nuevo").pk)
+        self.assertNotContains(self.get("/"), "Patio nuevo")
+
+    def test_medios_rechaza_archivos_y_campos_no_permitidos(self):
+        from .models import Acceso, Diapositiva, Pagina
+
+        self._admin()
+        acceso, slide = Acceso.objects.first(), Diapositiva.objects.first()
+        falso = SimpleUploadedFile("x.png", b"no soy imagen", content_type="image/png")
+        r = self._post(accion="subir", clave=f"acceso:{acceso.pk}:imagen", archivo=falso)
+        self.assertEqual([m.level_tag for m in r.context["messages"]], ["error"])
+        acceso.refresh_from_db()
+        self.assertFalse(acceso.imagen)
+        grande = SimpleUploadedFile("v.mp4", b"0" * (15 * 1024 * 1024 + 1), content_type="video/mp4")
+        r = self._post(accion="subir", clave=f"diapositiva:{slide.pk}:video", archivo=grande)
+        self.assertContains(r, "no debe superar los 15 MB")
+        pagina = Pagina.objects.first()
+        r = self._post(accion="quitar", clave=f"pagina:{pagina.pk}:titulo")
+        self.assertContains(r, "Ese espacio no existe")
+
+    def test_medios_exige_permiso(self):
+        r = self.get("/admin/portal/medios/")
+        self.assertEqual(r.status_code, 302)
+        from django.contrib.auth import get_user_model
+
+        u = get_user_model().objects.create_user("p", "p@example.com", "clave-larga-123", is_staff=True)
+        self.client.force_login(u)
+        self.assertEqual(self.get("/admin/portal/medios/").status_code, 403)
+
+    def test_cabecera_con_foto(self):
+        from .models import Pagina
+
+        self._admin()
+        pag = Pagina.objects.get(slug="historia")
+        self._post(accion="subir", clave=f"pagina:{pag.pk}:portada", archivo=self._png())
+        self.assertContains(self.get("/p/historia/"), "pcab-foto")

@@ -7,8 +7,10 @@ Los textos marcados con [ ] son marcadores para reemplazar por datos oficiales.
 from __future__ import annotations
 
 from datetime import date
+from importlib import import_module
 from pathlib import Path
 
+from django.apps import apps
 from django.conf import settings
 from django.core.files import File
 from django.core.management.base import BaseCommand
@@ -37,6 +39,7 @@ MISION = (
 )
 
 CONTENIDO = {
+    "Directorio": " ",
     "Visión y misión": (
         '<div class="vm"><div><h3>Misión</h3>' + MISION + "</div><div><h3>Visión</h3>"
         "<p>[Texto de visión institucional por completar]</p></div></div>"
@@ -139,6 +142,12 @@ ENLACES = [
 
 ICONO_SUPERIOR = {"Revista": "revista", "Originalidad": "lupa", "Repositorio": "archivo", "Intranet": "persona"}
 
+GRUPOS = [
+    ("autoridades", "Autoridades", "Quienes conducen la gestión académica e institucional."),
+    ("plana-docente", "Plana docente", "Especialistas que forman a los futuros docentes de Educación Inicial."),
+    ("administrativos", "Personal administrativo", "El equipo que atiende trámites y servicios."),
+]
+
 DOCS_GESTION = ["Reglamento institucional", "Proyecto curricular", "Plan anual de trabajo",
                 "Manual de procesos académicos", "PEI"]
 
@@ -183,7 +192,7 @@ class Command(BaseCommand):
     def handle(self, *args, reiniciar=False, **kw):
         if reiniciar:
             for modelo in (m.MenuItem, m.Documento, m.Pagina, m.Diapositiva, m.Noticia, m.CategoriaNoticia,
-                           m.FotoGaleria, m.Persona, m.Cifra, m.Beneficio, m.Etapa, m.Plataforma, m.Hito,
+                           m.FotoGaleria, m.Persona, m.GrupoDirectorio, m.Cifra, m.Beneficio, m.Etapa, m.Plataforma, m.Hito, m.Acceso,
                            m.EnlaceInteres):
                 modelo.objects.all().delete()
         orig = settings.PORTAL_URL_ORIGINALIDAD
@@ -212,6 +221,12 @@ class Command(BaseCommand):
         self._portada(orig, enlaces)
         self._decorar_menu()
         self._enlaces()
+        m.Pagina.objects.filter(slug="directorio", resumen="").update(
+            resumen="Conoce a quienes dirigen, enseñan y atienden en el instituto.")
+        m.Pagina.objects.filter(slug="directorio", contenido=" ").update(contenido="")
+        import_module("apps.portal.migrations.0010_accesos_datos").aplicar(apps, None)
+        # Mismos ajustes que la migración 0005 hace en portales ya cargados.
+        import_module("apps.portal.migrations.0005_menu_pedido_0812").aplicar(apps, None)
         self.stdout.write(self.style.SUCCESS("Portal cargado."))
 
     def _decorar_menu(self):
@@ -345,6 +360,12 @@ class Command(BaseCommand):
                 ("Actualidad", "Formación de docentes de Educación Inicial", "Con prácticas desde el I ciclo."),
             ]):
                 m.Hito.objects.create(anio=a, titulo=t, texto=x, orden=i)
+        grupos = {
+            slug: m.GrupoDirectorio.objects.get_or_create(
+                slug=slug, defaults={"nombre": nombre, "descripcion": desc, "orden": i, "destacado": i == 0},
+            )[0]
+            for i, (slug, nombre, desc) in enumerate(GRUPOS)
+        }
         if not m.Persona.objects.exists():
             # Nombres tal como vienen en la maqueta: confirmar con la dirección.
             for i, (n, c) in enumerate([
@@ -354,7 +375,7 @@ class Command(BaseCommand):
                 ("Lic. Jorge Luis Quispe Alva", "Jefe de la Unidad de Bienestar y Empleabilidad"),
                 ("Abog. María del Pilar Chávez León", "Secretaria General"),
             ]):
-                m.Persona.objects.create(nombre=n, cargo=c, tipo="autoridad", orden=i)
+                m.Persona.objects.create(nombre=n, cargo=c, grupo=grupos["autoridades"], orden=i)
             for i, (n, c) in enumerate([
                 ("Mg. Ana Patricia Rojas Díaz", "Desarrollo infantil temprano"),
                 ("Mg. Miguel Ángel Torres Sánchez", "Didáctica de la matemática inicial"),
@@ -362,7 +383,7 @@ class Command(BaseCommand):
                 ("Lic. Elena Sofía Barboza Núñez", "Comunicación y literatura infantil"),
                 ("Mg. Víctor Hugo Salazar Peña", "Investigación educativa y TIC"),
             ]):
-                m.Persona.objects.create(nombre=n, cargo=c, tipo="docente", orden=i)
+                m.Persona.objects.create(nombre=n, cargo=c, grupo=grupos["plana-docente"], orden=i)
         if not m.Noticia.objects.exists():
             cats = {n: m.CategoriaNoticia.objects.get_or_create(nombre=n, slug=slugify(n))[0]
                     for n in ("Institucional", "Académico", "Investigación")}

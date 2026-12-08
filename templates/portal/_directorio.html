@@ -1,0 +1,29 @@
+{% load portal %}
+{% if grupos %}
+<div class="dir-barra">
+  <div class="dir-filtros" role="group" aria-label="Filtrar el directorio">
+    <button type="button" class="activo" data-grupo="" aria-pressed="true">Todos <i>{{ total_personas }}</i></button>
+    {% for g in grupos %}<button type="button" data-grupo="{{ g.slug }}" aria-pressed="false">{{ g.nombre }} <i>{{ g.miembros|length }}</i></button>{% endfor %}
+  </div>
+  <label class="dir-buscar">{% icono "buscar" %}<input type="search" id="dir-q" placeholder="Buscar por nombre o especialidad" autocomplete="off" aria-label="Buscar en el directorio"></label>
+</div>
+
+{% for g in grupos %}
+<section class="dir-grupo" data-grupo="{{ g.slug }}" aria-labelledby="g-{{ g.slug }}">
+  <header class="dir-cab"><h2 id="g-{{ g.slug }}">{{ g.nombre }}</h2>{% if g.descripcion %}<p>{{ g.descripcion }}</p>{% endif %}</header>
+  <div class="dir-rejilla{% if g.destacado %} con-destacado{% endif %}">
+    {% for p in g.miembros %}{% include "portal/_persona.html" %}{% endfor %}
+  </div>
+</section>
+{% endfor %}
+<p class="dir-vacio" id="dir-vacio" hidden>No encontramos a nadie con esa búsqueda.</p>
+
+<div class="capa capa-clara" id="ficha" role="dialog" aria-modal="true" aria-label="Ficha" hidden>
+  <div class="ficha">
+    <button class="capa-cerrar" type="button" data-cerrar aria-label="Cerrar">{% icono "cerrar" %}</button>
+    <div class="ficha-cuerpo" id="ficha-cuerpo"></div>
+  </div>
+</div>
+{% else %}
+<p class="vacio">El directorio se publicará pronto.</p>
+{% endif %}

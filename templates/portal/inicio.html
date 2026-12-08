@@ -36,22 +36,12 @@
 
 {# ---------- Accesos: mosaico fotográfico ---------- #}
 <section class="mosaicos" id="accesos">
-  <a class="mosaico" href="{% url 'portal:pagina' 'admision-2027-i' %}">
-    <img src="https://images.unsplash.com/photo-1571260899304-425eee4c7efc?w=700&q=70&auto=format&fit=crop" alt="">
-    <span class="mosaico-txt">{% icono "calendario" "ic-mosaico" %}<b>Admisión 2027-I</b><small>Requisitos y fechas {% icono "flecha" %}</small></span>
+  {% for a in accesos %}
+  <a class="mosaico" href="{{ a.url }}"{% if a.url|slice:":4" == "http" %} target="_blank" rel="noopener"{% endif %}>
+    {% if a.foto %}<img src="{{ a.foto }}" alt="">{% endif %}
+    <span class="mosaico-txt">{% icono a.icono "ic-mosaico" %}<b>{{ a.titulo }}</b><small>{{ a.subtitulo }} {% icono "flecha" %}</small></span>
   </a>
-  <a class="mosaico" href="{% url 'portal:pagina' 'programa-de-estudios' %}">
-    <img src="https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=700&q=70&auto=format&fit=crop" alt="">
-    <span class="mosaico-txt">{% icono "birrete" "ic-mosaico" %}<b>Programa de estudios</b><small>Educación Inicial {% icono "flecha" %}</small></span>
-  </a>
-  <a class="mosaico" href="{% url 'portal:pagina' 'mesa-de-partes-virtual' %}">
-    <img src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=700&q=70&auto=format&fit=crop" alt="">
-    <span class="mosaico-txt">{% icono "archivo" "ic-mosaico" %}<b>Mesa de partes</b><small>Trámites en línea {% icono "flecha" %}</small></span>
-  </a>
-  <a class="mosaico" href="{% url 'portal:pagina' 'portal-de-transparencia' %}">
-    <img src="https://images.unsplash.com/photo-1531545514256-b1400bc00f31?w=700&q=70&auto=format&fit=crop" alt="">
-    <span class="mosaico-txt">{% icono "balanza" "ic-mosaico" %}<b>Transparencia</b><small>Información pública {% icono "flecha" %}</small></span>
-  </a>
+  {% endfor %}
 </section>
 
 {# ---------- ¿Por qué estudiar con nosotros? ---------- #}

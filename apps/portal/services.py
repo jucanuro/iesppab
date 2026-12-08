@@ -33,22 +33,6 @@ def arbol_menu(ubicacion: str = "principal") -> list[dict]:
     return [nodo(it) for it in hijos.get(None, [])]
 
 
-def hermanos_de(pagina: Pagina) -> tuple[MenuItem | None, list[dict]]:
-    """Pestaña del menú que contiene la página y su árbol, para el menú lateral."""
-    item = (
-        MenuItem.objects.filter(pagina=pagina, visible=True).select_related("padre__padre").first()
-    )
-    if item is None:
-        return None, []
-    raiz = item
-    while raiz.padre_id:
-        raiz = raiz.padre
-    for n in arbol_menu(raiz.ubicacion):
-        if n["item"].id == raiz.id:
-            return raiz, n["hijos"]
-    return raiz, []
-
-
 def buscar(q: str, limite: int = 20) -> list[dict]:
     q = (q or "").strip()
     if len(q) < 2:

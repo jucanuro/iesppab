@@ -14,13 +14,13 @@
 <meta property="og:title" content="{% block og_titulo %}{{ sitio.nombre }}{% endblock %}">
 <meta property="og:description" content="Formación de docentes de Educación Inicial en San Miguel, Cajamarca.">
 <meta property="og:url" content="{{ url_canonica }}">
-<meta property="og:image" content="{{ url_base }}{% static 'portal/compartir.jpg' %}">
+<meta property="og:image" content="{{ url_base }}{% if sitio.imagen_compartir %}{{ sitio.imagen_compartir.url }}{% else %}{% static 'portal/compartir.jpg' %}{% endif %}">
 <meta name="twitter:card" content="summary_large_image">
 {% if request.es_portal %}<script type="application/ld+json">{{ ld_json }}</script>{% endif %}
 <link rel="icon" href="{% if sitio.logo %}{{ sitio.logo.url }}{% else %}{% static 'portal/logo.png' %}{% endif %}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{% static 'portal/portal.css' %}">
+<link rel="stylesheet" href="{% static 'portal/portal.css' %}?v={{ version_estaticos }}">
 {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}interior{% endblock %}">
@@ -65,13 +65,7 @@
     </nav>
     <div class="acciones">
       <button class="btn-redondo" type="button" data-abrir="buscador" aria-label="Buscar">{% icono "buscar" %}</button>
-      <div class="apps">
-        <button class="btn-redondo" type="button" aria-label="Plataformas" aria-haspopup="true">{% icono "rejilla" %}</button>
-        <div class="apps-panel"><h6>Plataformas</h6>
-          {% for p in plataformas %}<a href="{{ p.url }}"{% if p.url|slice:":4" == "http" %} target="_blank" rel="noopener"{% endif %}><i class="tono-{% cycle 'a' 'b' 'c' 'd' 'e' %}">{% icono p.icono %}</i>{{ p.titulo }}</a>{% endfor %}
-        </div>
-      </div>
-      <a class="btn btn-azul btn-originalidad" href="{{ url_originalidad }}" target="_blank" rel="noopener" aria-label="Ir a Originalidad">{% icono "lupa" %} <span>Originalidad</span></a>
+      <a class="btn btn-azul btn-contacto" href="{% url 'portal:pagina' 'contactanos' %}" aria-label="Contáctanos">{% icono "correo" %} <span>Contáctanos</span></a>
       <button class="btn-redondo hamburguesa" type="button" id="hamburguesa" aria-label="Abrir menú" aria-expanded="false">{% icono "menu" "ic ic-abrir" %}{% icono "cerrar" "ic ic-cerrar" %}</button>
     </div>
   </div>
@@ -83,7 +77,7 @@
 {% block contenido %}{% endblock %}
 </main>
 
-{% if enlaces_interes %}
+{% if enlaces_interes and request.resolver_match.url_name == "inicio" %}
 <section class="enlaces" aria-labelledby="t-enlaces">
   <div class="cont enlaces-cab">
     <div><span class="eyebrow">Sector educación</span><h2 id="t-enlaces">Enlaces de <span class="subraya">interés</span></h2></div>
@@ -188,9 +182,16 @@ cabecera y en el muelle. Va pegado al borde izquierdo; en celular y tableta se p
   <button type="button" id="muelle-menu">{% icono "menu" %}<span>Menú</span></button>
 </nav>
 
+<nav class="flotantes" aria-label="Accesos principales">
+  <a href="{% url 'portal:pagina' 'mesa-de-partes-virtual' %}" aria-label="Mesa de partes virtual" title="Mesa de partes virtual">{% icono "archivo" %}</a>
+  <a href="{% url 'portal:pagina' 'plataforma-eva' %}" aria-label="Plataforma EVA" title="Plataforma EVA">{% icono "pantalla" %}</a>
+  <a href="{{ url_revista }}" aria-label="Revista" title="Revista"{% if url_revista|slice:":4" == "http" %} target="_blank" rel="noopener"{% endif %}>{% icono "revista" %}</a>
+  <a href="{{ url_originalidad }}" target="_blank" rel="noopener" aria-label="Originalidad" title="Originalidad">{% icono "lupa" %}</a>
+</nav>
+
 <button class="subir" id="subir" type="button" aria-label="Volver arriba">{% icono "subir" %}</button>
 {% if sitio.whatsapp %}<a class="wsp" href="https://wa.me/{{ sitio.whatsapp }}" target="_blank" rel="noopener" aria-label="WhatsApp">{% icono "whatsapp" %}</a>{% endif %}
 
-<script src="{% static 'portal/portal.js' %}" defer></script>
+<script src="{% static 'portal/portal.js' %}?v={{ version_estaticos }}" defer></script>
 </body>
 </html>

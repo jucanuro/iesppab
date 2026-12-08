@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.db.models import Prefetch
 from django.http import HttpResponse
 from django.utils.html import escape
 from django.shortcuts import get_object_or_404, redirect, render
@@ -10,8 +11,9 @@ from django.views.decorators.http import require_http_methods
 from . import services
 from .exceptions import MensajeInvalidoError
 from .models import (
+    Acceso,
     Beneficio, CategoriaNoticia, Cifra, Diapositiva, Etapa, FotoGaleria, Hito, Noticia,
-    Pagina, Persona,
+    GrupoDirectorio, Pagina, Persona,
 )
 
 
@@ -21,7 +23,8 @@ def inicio(request):
         "beneficios": Beneficio.objects.all(),
         "etapas": Etapa.objects.all(),
         "cifras": Cifra.objects.all(),
-        "galeria": FotoGaleria.objects.filter(visible=True)[:7],
+        "galeria": FotoGaleria.objects.filter(visible=True),
+        "accesos": Acceso.objects.filter(visible=True),
         "noticias": Noticia.objects.filter(publicada=True).select_related("categoria")[:4],
     })
 
@@ -42,23 +45,21 @@ def pagina(request, slug):
 
 
 def _ctx_pagina(pag, **extra):
-    raiz, lateral = services.hermanos_de(pag)
     ctx = {
         "pagina": pag,
-        "raiz": raiz,
-        "lateral": lateral,
+        "url_cabecera": pag.portada.url if pag.portada else "",
         "documentos": pag.documentos.filter(publicado=True),
         **extra,
     }
     if pag.plantilla == "directorio":
-        visibles = Persona.objects.filter(visible=True)
-        ctx["autoridades"] = visibles.filter(tipo="autoridad")
-        ctx["docentes"] = visibles.filter(tipo="docente")
-        ctx["administrativos"] = visibles.filter(tipo="administrativo")
+        visibles = Persona.objects.filter(visible=True).order_by("orden", "nombre")
+        grupos = GrupoDirectorio.objects.filter(visible=True).prefetch_related(
+            Prefetch("personas", queryset=visibles, to_attr="miembros")
+        )
+        ctx["grupos"] = [g for g in grupos if g.miembros]
+        ctx["total_personas"] = sum(len(g.miembros) for g in ctx["grupos"])
     elif pag.plantilla == "historia":
         ctx["hitos"] = Hito.objects.all()
-    elif pag.plantilla == "organigrama":
-        ctx["autoridades"] = Persona.objects.filter(visible=True, tipo="autoridad")
     return ctx
 
 
@@ -110,6 +111,10 @@ def sitemap(request):
         f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{cuerpo}</urlset>',
         content_type="application/xml",
     )
+
+
+def sin_permiso(request, exception=None):
+    return HttpResponse("No tienes permiso para ver esta página.", status=403)
 
 
 def no_encontrado(request, exception=None):

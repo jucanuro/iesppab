@@ -289,6 +289,51 @@
     }
   });
 
+  /* Directorio: filtro por grupo, búsqueda y ficha. */
+  const dirGrupos = $$(".dir-grupo");
+  if (dirGrupos.length) {
+    const q = $("#dir-q"), vacio = $("#dir-vacio"), botones = $$(".dir-filtros button");
+    const llano = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    let grupo = "";
+    const filtrar = () => {
+      const texto = llano(q.value.trim());
+      let total = 0;
+      dirGrupos.forEach((g) => {
+        let n = 0;
+        $$(".persona", g).forEach((p) => {
+          const ok = (!grupo || g.dataset.grupo === grupo) && llano(p.dataset.texto).includes(texto);
+          p.hidden = !ok;
+          if (ok) { n++; p.classList.add("visto"); }
+        });
+        g.hidden = n === 0;
+        g.classList.toggle("filtrado", !!texto);
+        total += n;
+      });
+      vacio.hidden = total > 0;
+    };
+    botones.forEach((b) => b.addEventListener("click", () => {
+      grupo = b.dataset.grupo;
+      botones.forEach((x) => { x.classList.toggle("activo", x === b); x.setAttribute("aria-pressed", x === b); });
+      filtrar();
+    }));
+    q.addEventListener("input", filtrar);
+    const cuerpo = $("#ficha-cuerpo");
+    $$(".persona-boton").forEach((b) => b.addEventListener("click", () => {
+      const p = b.closest(".persona");
+      const foto = $(".persona-foto", b).cloneNode(true);
+      const info = d.createElement("div");
+      info.className = "ficha-info";
+      const grupoNombre = $("h2", p.closest(".dir-grupo")).textContent;
+      const et = d.createElement("span"); et.className = "eyebrow"; et.textContent = grupoNombre;
+      const h = d.createElement("h3"); h.textContent = $("b", b).textContent;
+      const c = d.createElement("small"); c.textContent = $("small", b).textContent;
+      info.append(et, h, c, $("template", p).content.cloneNode(true));
+      cuerpo.className = "ficha-cuerpo " + [...p.classList].find((x) => x.startsWith("tono-"));
+      cuerpo.replaceChildren(foto, info);
+      abrir("ficha");
+    }));
+  }
+
   /* Visor de galería. */
   const items = $$("[data-visor]"), visor = $("#visor");
   if (items.length && visor) {

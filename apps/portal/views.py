@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.db.models import Prefetch
 from django.http import HttpResponse
 from django.utils.html import escape
 from django.shortcuts import get_object_or_404, redirect, render
@@ -11,7 +12,7 @@ from . import services
 from .exceptions import MensajeInvalidoError
 from .models import (
     Beneficio, CategoriaNoticia, Cifra, Diapositiva, Etapa, FotoGaleria, Hito, Noticia,
-    Pagina, Persona,
+    GrupoDirectorio, Pagina, Persona,
 )
 
 
@@ -48,14 +49,14 @@ def _ctx_pagina(pag, **extra):
         **extra,
     }
     if pag.plantilla == "directorio":
-        visibles = Persona.objects.filter(visible=True)
-        ctx["autoridades"] = visibles.filter(tipo="autoridad")
-        ctx["docentes"] = visibles.filter(tipo="docente")
-        ctx["administrativos"] = visibles.filter(tipo="administrativo")
+        visibles = Persona.objects.filter(visible=True).order_by("orden", "nombre")
+        grupos = GrupoDirectorio.objects.filter(visible=True).prefetch_related(
+            Prefetch("personas", queryset=visibles, to_attr="miembros")
+        )
+        ctx["grupos"] = [g for g in grupos if g.miembros]
+        ctx["total_personas"] = sum(len(g.miembros) for g in ctx["grupos"])
     elif pag.plantilla == "historia":
         ctx["hitos"] = Hito.objects.all()
-    elif pag.plantilla == "organigrama":
-        ctx["autoridades"] = Persona.objects.filter(visible=True, tipo="autoridad")
     return ctx
 
 

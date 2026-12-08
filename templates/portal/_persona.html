@@ -1,5 +1,21 @@
-<article class="persona" data-revelar style="--d:{{ forloop.counter0 }}">
-  <div class="persona-foto">{% if p.foto %}<img src="{{ p.foto.url }}" alt="Foto de {{ p.nombre }}" loading="lazy">{% else %}<span>{{ p.iniciales }}</span>{% endif %}</div>
-  <b>{{ p.nombre }}</b><small>{{ p.cargo }}</small>
-  {% if p.correo %}<a href="mailto:{{ p.correo }}">{{ p.correo }}</a>{% endif %}
+{% load portal %}<article class="persona tono-{{ p.tono }}" data-revelar style="--d:{{ forloop.counter0 }}" data-texto="{{ p.nombre }} {{ p.cargo }}">
+  <button type="button" class="persona-boton" aria-label="Ver ficha de {{ p.nombre }}">
+    <span class="persona-foto">
+      {% if p.foto %}<img src="{{ p.foto.url }}" alt="Foto de {{ p.nombre }}" loading="lazy">
+      {% else %}<svg class="avatar" viewBox="0 0 200 250" role="img" aria-label="Avatar de {{ p.nombre }}" preserveAspectRatio="xMidYMid slice">
+        <circle class="av-onda" cx="100" cy="100" r="74"/>
+        <circle class="av-halo" cx="100" cy="100" r="58"/>
+        <circle class="av-forma" cx="100" cy="86" r="19"/>
+        <path class="av-forma" d="M64 141.5c2-22 17-32 36-32s34 10 36 32a54 54 0 0 1-72 0z"/>
+        <circle class="av-punto" cx="42" cy="56" r="7"/><circle class="av-punto" cx="164" cy="136" r="4.5"/>
+      </svg><span class="persona-iniciales">{{ p.iniciales }}</span>{% endif %}
+    </span>
+    <span class="persona-datos"><b>{{ p.nombre }}</b><small>{{ p.cargo }}</small></span>
+    <span class="persona-ver">{% icono "flecha" %}</span>
+  </button>
+  <template>
+    {% if p.resena %}<p>{{ p.resena|linebreaksbr }}</p>{% endif %}
+    {% if p.correo %}<a class="btn btn-azul" href="mailto:{{ p.correo }}">{% icono "correo" %} {{ p.correo }}</a>{% endif %}
+    {% if p.hoja_vida %}<a class="btn btn-linea" href="{{ p.hoja_vida }}" target="_blank" rel="noopener">Hoja de vida {% icono "externo" %}</a>{% endif %}
+  </template>
 </article>

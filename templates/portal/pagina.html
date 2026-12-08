@@ -4,8 +4,8 @@
 {% block descripcion %}{{ pagina.resumen|default:pagina.titulo }}{% endblock %}
 {% block contenido %}
 {% include "portal/_cabecera_interior.html" with titulo=pagina.titulo seccion=pagina.seccion resumen=pagina.resumen icono=pagina.icono %}
-<div class="cont pagina-grid sin-lateral">
-  <article class="prosa" data-revelar>
+<div class="cont pagina-grid sin-lateral{% if pagina.plantilla == "directorio" %} ancha{% endif %}">
+  <article class="prosa"{% if pagina.plantilla != "directorio" %} data-revelar{% endif %}>
     {% if pagina.portada %}<img class="pagina-portada" src="{{ pagina.portada.url }}" alt="">{% endif %}
     {{ pagina.contenido|safe }}
 
@@ -22,9 +22,7 @@
       <p class="nota">Esquema referencial. Puede reemplazarse por una imagen oficial subiendo la portada de esta página.</p>
     </div>
     {% elif pagina.plantilla == "directorio" %}
-      {% if autoridades %}<h2 class="dir-titulo">Autoridades</h2><div class="directorio">{% for p in autoridades %}{% include "portal/_persona.html" %}{% endfor %}</div>{% endif %}
-      {% if docentes %}<h2 class="dir-titulo">Plana docente</h2><div class="directorio">{% for p in docentes %}{% include "portal/_persona.html" %}{% endfor %}</div>{% endif %}
-      {% if administrativos %}<h2 class="dir-titulo">Personal administrativo</h2><div class="directorio">{% for p in administrativos %}{% include "portal/_persona.html" %}{% endfor %}</div>{% endif %}
+      {% include "portal/_directorio.html" %}
     {% elif pagina.plantilla == "contacto" or pagina.plantilla == "mesa_partes" %}
     <form class="formulario" method="post" {% if pagina.plantilla == "mesa_partes" %}enctype="multipart/form-data"{% endif %}>
       {% csrf_token %}

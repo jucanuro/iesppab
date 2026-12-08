@@ -213,3 +213,22 @@ class PortalTests(TestCase):
         n = MenuItem.objects.count()
         mig.aplicar(registro, None)
         self.assertEqual(MenuItem.objects.count(), n)
+
+    def test_directorio_administrable(self):
+        from .models import GrupoDirectorio, Persona
+
+        grupo = GrupoDirectorio.objects.create(nombre="Consejo estudiantil", orden=9)
+        Persona.objects.create(nombre="Ana Prueba", cargo="Delegada", grupo=grupo, resena="Reseña breve")
+        r = self.get("/p/directorio/")
+        self.assertContains(r, "Consejo estudiantil")
+        self.assertContains(r, "Avatar de Ana Prueba")
+        self.assertContains(r, "Reseña breve")
+        self.assertNotContains(r, "Personal administrativo")  # grupo sin personas no se muestra
+        self.assertNotContains(r, "Descripción de Directorio")
+
+    def test_admin_directorio(self):
+        from django.contrib.auth import get_user_model
+
+        self.client.force_login(get_user_model().objects.create_superuser("j", "j@example.com", "clave-larga-123"))
+        for url in ["/admin/portal/persona/", "/admin/portal/persona/add/", "/admin/portal/grupodirectorio/"]:
+            self.assertEqual(self.get(url).status_code, 200, url)

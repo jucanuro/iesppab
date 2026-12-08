@@ -402,21 +402,52 @@ class FotoGaleria(models.Model):
         return self.imagen.url if self.imagen else self.imagen_url
 
 
-class Persona(models.Model):
-    TIPOS = [("autoridad", "Autoridad"), ("docente", "Docente"), ("administrativo", "Administrativo")]
+class GrupoDirectorio(models.Model):
+    """Cada bloque del directorio: Autoridades, Plana docente, Administrativos, etc."""
 
-    nombre = models.CharField(max_length=150)
-    cargo = models.CharField(max_length=150)
-    tipo = models.CharField(max_length=15, choices=TIPOS, default="docente")
-    foto = models.ImageField(upload_to="portal/directorio/", blank=True, validators=[IMAGENES])
-    correo = models.EmailField(blank=True)
+    nombre = models.CharField(max_length=80, unique=True)
+    slug = models.SlugField("identificador", max_length=90, unique=True)
+    descripcion = models.CharField("descripción", max_length=200, blank=True)
+    destacado = models.BooleanField(
+        default=False, help_text="La primera persona del grupo se muestra en grande (p. ej. Dirección)."
+    )
     orden = _orden()
     visible = models.BooleanField(default=True)
 
     class Meta:
-        ordering = ["tipo", "orden", "nombre"]
+        ordering = ["orden", "nombre"]
+        verbose_name = "grupo del directorio"
+        verbose_name_plural = "directorio: grupos"
+
+    def __str__(self):
+        return self.nombre
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = slugify(self.nombre)[:90]
+        super().save(*args, **kwargs)
+
+
+class Persona(models.Model):
+    nombre = models.CharField("nombre completo", max_length=150, help_text="Con grado: «Mg. Ana Rojas Díaz».")
+    cargo = models.CharField("cargo o especialidad", max_length=150)
+    grupo = models.ForeignKey(
+        GrupoDirectorio, null=True, on_delete=models.PROTECT, related_name="personas"
+    )
+    foto = models.ImageField(
+        upload_to="portal/directorio/", blank=True, validators=[IMAGENES],
+        help_text="Vertical, de preferencia 600 × 750 px. Sin foto se muestra un avatar.",
+    )
+    resena = models.TextField("reseña", blank=True, max_length=900, help_text="Trayectoria breve (opcional).")
+    correo = models.EmailField("correo institucional", blank=True)
+    hoja_vida = models.URLField("hoja de vida (CTI Vitae, LinkedIn…)", blank=True)
+    orden = _orden()
+    visible = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["grupo__orden", "orden", "nombre"]
         verbose_name = "persona del directorio"
-        verbose_name_plural = "directorio"
+        verbose_name_plural = "directorio: personas"
 
     def __str__(self):
         return self.nombre
@@ -426,6 +457,11 @@ class Persona(models.Model):
         titulos = {"dr.", "dra.", "mg.", "lic.", "abog.", "prof.", "ing."}
         partes = [p for p in self.nombre.split() if p.lower() not in titulos]
         return "".join(p[0] for p in partes[:2]).upper()
+
+    @property
+    def tono(self) -> str:
+        """Color estable del avatar según el nombre."""
+        return "abcde"[sum(map(ord, self.nombre)) % 5]
 
 
 class Cifra(models.Model):

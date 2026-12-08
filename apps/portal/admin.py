@@ -6,7 +6,7 @@ from django.utils.html import format_html
 
 from .models import (
     Beneficio, CategoriaNoticia, Cifra, ConfiguracionSitio, Diapositiva, Documento, EnlaceInteres, Etapa,
-    FotoGaleria, Hito, MensajeContacto, MenuItem, Noticia, Pagina, Persona, Plataforma,
+    FotoGaleria, GrupoDirectorio, Hito, MensajeContacto, MenuItem, Noticia, Pagina, Persona, Plataforma,
 )
 
 
@@ -120,16 +120,39 @@ class FotoGaleriaAdmin(admin.ModelAdmin):
         return miniatura(obj.foto)
 
 
+@admin.register(GrupoDirectorio)
+class GrupoDirectorioAdmin(admin.ModelAdmin):
+    list_display = ("nombre", "cuantas", "destacado", "orden", "visible")
+    list_editable = ("destacado", "orden", "visible")
+    prepopulated_fields = {"slug": ("nombre",)}
+
+    @admin.display(description="personas")
+    def cuantas(self, obj):
+        return obj.personas.count()
+
+
 @admin.register(Persona)
 class PersonaAdmin(admin.ModelAdmin):
-    list_display = ("vista", "nombre", "cargo", "tipo", "orden", "visible")
-    list_filter = ("tipo", "visible")
-    list_editable = ("orden", "visible")
+    list_display = ("vista", "nombre", "cargo", "grupo", "orden", "visible")
+    list_display_links = ("vista", "nombre")
+    list_filter = ("grupo", "visible")
+    list_editable = ("grupo", "orden", "visible")
+    list_select_related = ("grupo",)
     search_fields = ("nombre", "cargo")
+    fieldsets = (
+        (None, {"fields": ("nombre", "cargo", "grupo", "foto")}),
+        ("Ficha (opcional)", {"fields": ("resena", "correo", "hoja_vida")}),
+        ("Publicación", {"fields": ("orden", "visible")}),
+    )
 
     @admin.display(description="foto")
     def vista(self, obj):
-        return miniatura(obj.foto.url if obj.foto else "")
+        if obj.foto:
+            return miniatura(obj.foto.url)
+        return format_html(
+            '<span style="display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;'
+            'background:#1f66f2;color:#fff;font-weight:700">{}</span>', obj.iniciales,
+        )
 
 
 for modelo, campos in (

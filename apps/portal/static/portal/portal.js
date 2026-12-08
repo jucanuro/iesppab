@@ -30,7 +30,7 @@
     return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
   };
   const esOscuro = (x, y) => {
-    const pila = d.elementsFromPoint(x, y).filter((el) => !riel.contains(el));
+    const pila = d.elementsFromPoint(x, y).filter((el) => !el.closest(".riel, .riel-der"));
     for (const el of pila) {
       if (/^(VIDEO|IMG|IFRAME)$/.test(el.tagName)) return true;
       const cs = getComputedStyle(el);
@@ -44,8 +44,8 @@
   };
   const pintarRiel = () => {
     tonoPend = false;
-    if (!riel || !d.body.classList.contains("riel-ver") || getComputedStyle(riel).display === "none") return;
-    $$(".riel-asa, .riel-lista > a", riel).forEach((b) => {
+    const izq = riel && d.body.classList.contains("riel-ver") ? $$(".riel-asa, .riel-lista > a", riel) : [];
+    [...izq, ...$$("#riel-der > a")].forEach((b) => {
       const r = b.getBoundingClientRect();
       if (!r.width || getComputedStyle(b).visibility === "hidden") return;
       const osc = esOscuro(r.left + r.width / 2, r.top + r.height / 2);

@@ -311,3 +311,13 @@ class PortalTests(TestCase):
         pag = Pagina.objects.get(slug="historia")
         self._post(accion="subir", clave=f"pagina:{pag.pk}:portada", archivo=self._png())
         self.assertContains(self.get("/p/historia/"), "pcab-foto")
+
+    def test_rieles_sin_accesos_repetidos(self):
+        import re
+
+        html = self.get("/").content.decode()
+        izq = re.search(r'<nav class="riel" .*?</nav>', html, re.S).group(0)
+        der = re.search(r'<nav class="riel-der".*?</nav>', html, re.S).group(0)
+        etiquetas = lambda nav: set(re.findall(r"<span>([^<]+)</span>", nav))
+        self.assertEqual(etiquetas(der), {"Mesa de partes virtual", "Plataforma EVA"})
+        self.assertFalse(etiquetas(izq) & etiquetas(der))

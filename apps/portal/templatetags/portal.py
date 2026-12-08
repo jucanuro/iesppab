@@ -51,3 +51,27 @@ def icono(nombre, clase="ic"):
         f'<svg class="{clase}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" '
         f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{trazo}</svg>'
     )
+
+
+# Versiones rellenas (sin transparencias) para los botones laterales.
+_SOLIDOS = {
+    "inicio": '<path d="M12 3 2.5 11.2c-.6.5-.2 1.4.5 1.4h2V20a1 1 0 0 0 1 1h4v-5.5h4V21h4a1 1 0 0 0 1-1v-7.4h2c.7 0 1.1-.9.5-1.4z"/>',
+    "revista": '<path d="M6 2.5h8.2L20 8.3V20a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.500 20V4A1.500 1.500 0 0 1 6 2.500zm7.500 1.700V9h4.800zM8 12.200v1.600h8v-1.600zm0 3.600v1.600h8v-1.600z"/>',
+    "lupa": '<path d="M10.500 2.500a8 8 0 0 1 6.300 12.900l4.600 4.600a1.500 1.500 0 0 1-2.100 2.100l-4.600-4.600A8 8 0 1 1 10.500 2.500zm-1 4.500v2.500H7v2h2.500V14h2v-2.500H14v-2h-2.500V7z"/>',
+    "archivo": '<path d="M3.500 3.500h17A1.500 1.500 0 0 1 22 5v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1.500 1.500 0 0 1 1.500-1.500zM3.500 10.500h17V19a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM9 13v2h6v-2z"/>',
+    "persona": '<circle cx="12" cy="7.500" r="5"/><path d="M2.500 21.500c.5-5 4.600-8 9.500-8s9 3 9.500 8z"/>',
+    "correo": '<path d="M3.500 4.500h17A1.500 1.500 0 0 1 22 6v.4l-10 6.2L2 6.4V6a1.500 1.500 0 0 1 1.500-1.500zM2 8.700l10 6.200 10-6.2V18a1.500 1.500 0 0 1-1.500 1.500h-17A1.500 1.500 0 0 1 2 18z"/>',
+    "birrete": '<path d="M12 3.500 1 8.800l11 5.300 9-4.300V16h2V8.800z"/><path d="M5.500 13v4c0 1.900 2.900 3.5 6.5 3.5s6.500-1.6 6.5-3.5v-4L12 16.100z"/>',
+    "flecha": '<path d="M12.500 3.500 21 12l-8.500 8.500V15H3V9h9.500z"/>',
+}
+
+
+@register.simple_tag
+def icono_solido(nombre, clase="ic"):
+    trazo = _SOLIDOS.get(nombre)
+    if trazo is None:  # íconos sin versión rellena: se usa el de línea
+        return icono(nombre, clase)
+    return mark_safe(
+        f'<svg class="{clase} solido" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" '
+        f'aria-hidden="true">{trazo}</svg>'
+    )

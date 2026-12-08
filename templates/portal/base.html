@@ -20,7 +20,7 @@
 <link rel="icon" href="{% if sitio.logo %}{{ sitio.logo.url }}{% else %}{% static 'portal/logo.png' %}{% endif %}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{% static 'portal/portal.css' %}">
+<link rel="stylesheet" href="{% static 'portal/portal.css' %}?v={{ version_estaticos }}">
 {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}interior{% endblock %}">
@@ -192,6 +192,6 @@ cabecera y en el muelle. Va pegado al borde izquierdo; en celular y tableta se p
 <button class="subir" id="subir" type="button" aria-label="Volver arriba">{% icono "subir" %}</button>
 {% if sitio.whatsapp %}<a class="wsp" href="https://wa.me/{{ sitio.whatsapp }}" target="_blank" rel="noopener" aria-label="WhatsApp">{% icono "whatsapp" %}</a>{% endif %}
 
-<script src="{% static 'portal/portal.js' %}" defer></script>
+<script src="{% static 'portal/portal.js' %}?v={{ version_estaticos }}" defer></script>
 </body>
 </html>

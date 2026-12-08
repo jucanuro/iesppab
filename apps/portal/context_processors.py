@@ -1,4 +1,12 @@
+from pathlib import Path
+
 from django.conf import settings
+
+
+def _version_estaticos() -> int:
+    """Cambia cuando cambian el CSS o el JS: evita que el navegador use copias viejas."""
+    carpeta = Path(__file__).resolve().parent / "static" / "portal"
+    return int(max((carpeta / n).stat().st_mtime for n in ("portal.css", "portal.js")))
 
 
 def portal(request):
@@ -44,5 +52,6 @@ def portal(request):
         "url_revista": next(
             (p.url for p in Plataforma.objects.filter(titulo__iexact="Revista")), "#"
         ),
+        "version_estaticos": _version_estaticos(),
         "url_originalidad": settings.PORTAL_URL_ORIGINALIDAD,
     }

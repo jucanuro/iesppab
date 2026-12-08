@@ -7,8 +7,10 @@ Los textos marcados con [ ] son marcadores para reemplazar por datos oficiales.
 from __future__ import annotations
 
 from datetime import date
+from importlib import import_module
 from pathlib import Path
 
+from django.apps import apps
 from django.conf import settings
 from django.core.files import File
 from django.core.management.base import BaseCommand
@@ -212,6 +214,8 @@ class Command(BaseCommand):
         self._portada(orig, enlaces)
         self._decorar_menu()
         self._enlaces()
+        # Mismos ajustes que la migración 0005 hace en portales ya cargados.
+        import_module("apps.portal.migrations.0005_menu_pedido_0812").aplicar(apps, None)
         self.stdout.write(self.style.SUCCESS("Portal cargado."))
 
     def _decorar_menu(self):

@@ -41,5 +41,8 @@ def portal(request):
         "plataformas_pie": Plataforma.objects.filter(visible=True),
         "enlaces_interes": EnlaceInteres.objects.filter(visible=True),
         "plataformas": Plataforma.objects.filter(visible=True),
+        "url_revista": next(
+            (p.url for p in Plataforma.objects.filter(titulo__iexact="Revista")), "#"
+        ),
         "url_originalidad": settings.PORTAL_URL_ORIGINALIDAD,
     }

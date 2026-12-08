@@ -42,11 +42,8 @@ def pagina(request, slug):
 
 
 def _ctx_pagina(pag, **extra):
-    raiz, lateral = services.hermanos_de(pag)
     ctx = {
         "pagina": pag,
-        "raiz": raiz,
-        "lateral": lateral,
         "documentos": pag.documentos.filter(publicado=True),
         **extra,
     }

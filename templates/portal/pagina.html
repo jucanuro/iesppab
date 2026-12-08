@@ -4,17 +4,7 @@
 {% block descripcion %}{{ pagina.resumen|default:pagina.titulo }}{% endblock %}
 {% block contenido %}
 {% include "portal/_cabecera_interior.html" with titulo=pagina.titulo seccion=pagina.seccion resumen=pagina.resumen icono=pagina.icono %}
-<div class="cont pagina-grid{% if not lateral %} sin-lateral{% endif %}">
-  {% if lateral %}
-  <aside class="lateral" aria-label="{{ raiz.titulo }}">
-    <details open><summary>{{ raiz.titulo }}</summary>
-    {% for c in lateral %}
-      {% if c.item.es_columna %}<h5>{{ c.item.titulo }}</h5>{% for h in c.hijos %}<a href="{{ h.item.enlace }}" class="{% if h.item.pagina_id == pagina.id %}activo{% endif %}">{{ h.item.titulo }}</a>{% endfor %}
-      {% else %}<a href="{{ c.item.enlace }}" class="{% if c.item.pagina_id == pagina.id %}activo{% endif %}">{{ c.item.titulo }}</a>{% endif %}
-    {% endfor %}
-    </details>
-  </aside>
-  {% endif %}
+<div class="cont pagina-grid sin-lateral">
   <article class="prosa" data-revelar>
     {% if pagina.portada %}<img class="pagina-portada" src="{{ pagina.portada.url }}" alt="">{% endif %}
     {{ pagina.contenido|safe }}

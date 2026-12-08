@@ -808,3 +808,18 @@ body.menu-abierto .riel{opacity:0;pointer-events:none}
   body.menu-abierto .marca small{color:var(--oro)}
   body.menu-abierto .cabecera>.progreso-linea{opacity:0}
 }
+
+/* =========== v7: botón Contáctanos e íconos fijos a la derecha =========== */
+.btn-contacto{padding:12px 22px}
+.cabecera:not(.solida) .btn-contacto{background:#fff;color:var(--tinta);box-shadow:none}
+.flotantes{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:80;display:flex;flex-direction:column;gap:8px}
+.flotantes a{width:52px;height:50px;border-radius:16px 0 0 16px;display:grid;place-items:center;background:#2f3136;color:#fff;
+  box-shadow:0 14px 28px -14px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.14);transition:width .35s var(--ease),background .3s,color .3s}
+.flotantes a:hover,.flotantes a:focus-visible{width:62px;background:var(--oro);color:var(--tinta)}
+.flotantes .ic{width:23px;height:23px;stroke-width:1.8}
+body.menu-abierto .flotantes{display:none}
+@media (max-width:1180px){
+  .btn-contacto{width:44px;height:44px;padding:0;justify-content:center}.btn-contacto span{display:none}
+  .flotantes{gap:6px}.flotantes a{width:40px;height:40px;border-radius:12px 0 0 12px}.flotantes a:hover{width:44px}.flotantes .ic{width:19px;height:19px}
+}
+@media (max-width:640px){.flotantes{top:auto;bottom:calc(158px + env(safe-area-inset-bottom,0px));transform:none;gap:5px}.flotantes a{width:34px;height:36px}.flotantes a:hover{width:38px}.flotantes .ic{width:17px;height:17px}}

@@ -177,3 +177,39 @@ class PortalTests(TestCase):
         self.assertEqual(EnlaceInteres.objects.filter(titulo="CONCYTEC").count(), 1)
         self.assertIn("PNP San Miguel", ConfiguracionSitio.actual().miembro_de)
         self.assertEqual(MenuItem.objects.get(ubicacion="superior", titulo="Revista").icono, "revista")
+
+    def test_menu_pedido_0812(self):
+        principal = MenuItem.objects.filter(ubicacion="principal", visible=True)
+        self.assertFalse(principal.filter(titulo="Noticias", padre=None).exists())
+        self.assertTrue(principal.filter(titulo="Noticias", padre__titulo="De interés").exists())
+        entorno = principal.filter(padre__titulo="Entorno virtual").order_by("orden")
+        self.assertEqual([i.titulo for i in entorno],
+                         ["Plataforma EVA", "Mesa de partes virtual", "Biblioteca virtual"])
+        self.assertEqual(
+            list(MenuItem.objects.filter(ubicacion="superior", padre__titulo="Intranet")
+                 .order_by("orden").values_list("titulo", flat=True)),
+            ["Estudiantes", "Docentes", "Administrativos"],
+        )
+        r = self.get("/")
+        self.assertContains(r, "btn-contacto")
+        self.assertNotContains(r, "apps-panel")
+        self.assertNotContains(r, "btn-originalidad")
+        self.assertContains(r, 'class="flotantes"')
+
+    def test_enlaces_solo_en_inicio_y_sin_menu_lateral(self):
+        self.assertContains(self.get("/"), "cinta-pista")
+        interior = self.get("/p/directorio/")
+        self.assertNotContains(interior, "cinta-pista")
+        self.assertNotContains(interior, 'class="lateral"')
+        self.assertNotContains(self.get("/noticias/"), "cinta-pista")
+        self.assertContains(self.get("/p/intranet-docentes/"), "se habilitará pronto")
+
+    def test_migracion_0812_es_idempotente(self):
+        import importlib
+
+        from django.apps import apps as registro
+
+        mig = importlib.import_module("apps.portal.migrations.0005_menu_pedido_0812")
+        n = MenuItem.objects.count()
+        mig.aplicar(registro, None)
+        self.assertEqual(MenuItem.objects.count(), n)

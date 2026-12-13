@@ -170,3 +170,66 @@ class ExportadorV2Tests(SimpleTestCase):
         articles = [{"titulo": f"a{i}", "tematica": "historia"} for i in range(10)]
         splits = v2.split_wikipedia(articles, 3, seed=1)
         self.assertEqual({s for s in splits}, {"train", "test_wiki"})
+
+
+class RecientesEnEntrenamientoTests(SimpleTestCase):
+    """`--recientes-entrenamiento`: tesis humanas recientes partidas por documento."""
+
+    @staticmethod
+    def _docx(path, seed):
+        from docx import Document as DocxDocument
+        doc = DocxDocument()
+        for block in range(4):
+            doc.add_paragraph(" ".join(
+                f"El docente {seed}{block}{i} analiza la estrategia número {chr(97 + i % 26)}{seed}{block} "
+                f"con el grupo de estudiantes y registra hallazgos distintos sobre el aprendizaje."
+                for i in range(12)
+            ))
+        doc.save(path)
+
+    def test_particion_por_documento_y_exclusiones(self):
+        from unittest import mock
+        from apps.analysis.management.commands import exportar_dataset_ia_v2 as v2
+        with tempfile.TemporaryDirectory() as tmp:
+            eval_dir = Path(tmp)
+            (eval_dir / "humanos").mkdir()
+            for n in range(10):
+                self._docx(eval_dir / "humanos" / f"tesis{n}.docx", n)
+            (eval_dir / "humanos" / "excluir.txt").write_text("# sospechosa\ntesis9\n", encoding="utf-8")
+            with mock.patch.object(v2, "EVAL_DIR", eval_dir):
+                rows = v2.Command()._recent_split_rows()
+        docs = {r["documento"] for r in rows}
+        self.assertNotIn("humanos/tesis9", docs)
+        self.assertEqual(len(docs), 9)
+        self.assertEqual({r["origen"] for r in rows}, {v2.RECENT_ORIGIN})
+        by_doc = {}
+        for r in rows:
+            by_doc.setdefault(r["documento"], set()).add(r["particion"])
+        self.assertTrue(all(len(p) == 1 for p in by_doc.values()))
+        self.assertEqual({p for ps in by_doc.values() for p in ps}, {"train", "val", "test"})
+
+    def test_sin_tesis_recientes_falla(self):
+        from unittest import mock
+        from django.core.management.base import CommandError
+        from apps.analysis.management.commands import exportar_dataset_ia_v2 as v2
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(v2, "EVAL_DIR", Path(tmp)):
+                with self.assertRaises(CommandError):
+                    v2.Command()._recent_split_rows()
+
+    def test_archivo_danado_se_omite_sin_detener_el_export(self):
+        from unittest import mock
+        from apps.analysis.management.commands import exportar_dataset_ia_v2 as v2
+        with tempfile.TemporaryDirectory() as tmp:
+            eval_dir = Path(tmp)
+            (eval_dir / "humanos").mkdir()
+            for n in range(4):
+                self._docx(eval_dir / "humanos" / f"tesis{n}.docx", n)
+            (eval_dir / "humanos" / "rota.docx").write_bytes(b"esto no es un docx")
+            with mock.patch.object(v2, "EVAL_DIR", eval_dir):
+                command = v2.Command()
+                command.stdout = mock.Mock()
+                command.stderr = mock.Mock()
+                rows = command._recent_split_rows()
+        self.assertEqual(len({r["documento"] for r in rows}), 4)
+        self.assertNotIn("humanos/rota", {r["documento"] for r in rows})

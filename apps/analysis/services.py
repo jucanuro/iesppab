@@ -69,7 +69,11 @@ from apps.reports.models import (
     ReportSource,
     SourceType,
 )
-from apps.reports.services import SpanReportWriter, resolve_risk_level
+from apps.reports.services import (
+    SpanReportWriter,
+    exclude_own_resubmissions,
+    resolve_risk_level,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -321,6 +325,7 @@ class DocumentAnalysisService:
                         result=similarity.span_result,
                         reset=True,
                     )
+                    exclude_own_resubmissions(report=report)
                 else:
                     self._replace_internal_similarity_findings(
                         report=report,
@@ -1032,6 +1037,13 @@ class DocumentAnalysisService:
                     original is not None
                     and document.sha256_hash
                     and original.sha256_hash == document.sha256_hash
+                ),
+                # Lo subió la misma persona que subió el documento analizado:
+                # si además es un reenvío, se excluye solo (ver
+                # `exclude_own_resubmissions`).
+                "same_uploader": bool(
+                    original is not None
+                    and original.uploaded_by_id == document.uploaded_by_id
                 ),
                 "original_owner": (
                     (original.owner.get_full_name() or original.owner.username)

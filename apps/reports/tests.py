@@ -56,6 +56,8 @@ from apps.reports.services import (
     resolve_analyzed_content,
     resolve_risk_level,
     resubmission_warning_sources,
+    exclude_own_resubmissions,
+    AUTO_RESUBMISSION_REASON,
 )
 
 SAMPLE_TEXT = (
@@ -1423,12 +1425,16 @@ class SourceExclusionTestMixin:
         words: list[str],
         title: str,
         sha256_hash: str | None = None,
+        uploaded_by: User | None = None,
     ) -> Document:
         source = self._document(
             owner=self.source_author,
             title=title,
             sha256_hash=sha256_hash or f"hash-{title}",
         )
+        if uploaded_by is not None:
+            source.uploaded_by = uploaded_by
+            source.save(update_fields=["uploaded_by"])
         DocumentKnowledgeIndexer().index(
             DocumentText(document=source),
             content=" ".join(words),
@@ -2034,6 +2040,90 @@ class ResubmissionWarningTests(SourceExclusionTestMixin, TestCase):
             ],
             ["Trabajo completo"],
         )
+
+
+class OwnResubmissionAutoExclusionTests(SourceExclusionTestMixin, TestCase):
+    """
+    Reenvíos subidos por la misma persona (el docente sube el mismo trabajo
+    varias veces para probar) no inflan el %; las copias subidas por otra
+    persona siguen contando.
+    """
+
+    def _analyze_and_exclude(self, copied_words: int) -> AnalysisReport:
+        report = self._analyze(copied_words=copied_words)
+        exclude_own_resubmissions(report=report)
+        report.refresh_from_db()
+        return report
+
+    def test_same_file_from_same_uploader_is_excluded(self) -> None:
+        self._internal_source(
+            self.copied[:200],
+            title="Mismo archivo, subida anterior",
+            sha256_hash=self.document.sha256_hash,
+            uploaded_by=self.teacher,
+        )
+        report = self._analyze_and_exclude(copied_words=200)
+        source = self._source(report, "Mismo archivo, subida anterior")
+
+        self.assertTrue(source.is_excluded)
+        self.assertIsNone(source.excluded_by)
+        self.assertEqual(source.exclusion_reason, AUTO_RESUBMISSION_REASON)
+        self.assertTrue(source.resubmission["same_uploader"])
+        self.assertEqual(self._percents(report)[0], Decimal("0.00"))
+        # Sigue el aviso de reenvío (mismo hash) para que se vea.
+        self.assertEqual(resubmission_warning_sources([source]), [source])
+
+    def test_near_identical_text_from_same_uploader_is_excluded(self) -> None:
+        self._internal_source(
+            self.copied[:192],
+            title="Versión anterior",
+            uploaded_by=self.teacher,
+        )
+        report = self._analyze_and_exclude(copied_words=192)
+
+        self.assertTrue(self._source(report, "Versión anterior").is_excluded)
+        self.assertEqual(self._percents(report)[0], Decimal("0.00"))
+
+    def test_partial_overlap_from_same_uploader_still_counts(self) -> None:
+        self._internal_source(
+            self.copied[:100],
+            title="Trabajo de otro alumno",
+            uploaded_by=self.teacher,
+        )
+        report = self._analyze_and_exclude(copied_words=100)
+
+        self.assertFalse(self._source(report, "Trabajo de otro alumno").is_excluded)
+        self.assertEqual(self._percents(report)[0], Decimal("50.00"))
+
+    def test_same_file_from_another_uploader_still_counts(self) -> None:
+        self._internal_source(
+            self.copied[:200],
+            title="Copia de otra persona",
+            sha256_hash=self.document.sha256_hash,
+        )
+        report = self._analyze_and_exclude(copied_words=200)
+        source = self._source(report, "Copia de otra persona")
+
+        self.assertFalse(source.is_excluded)
+        self.assertFalse(source.resubmission["same_uploader"])
+        self.assertEqual(self._percents(report)[0], Decimal("100.00"))
+
+    def test_teacher_can_restore_the_auto_excluded_source(self) -> None:
+        self._internal_source(
+            self.copied[:200],
+            title="Mismo archivo, subida anterior",
+            sha256_hash=self.document.sha256_hash,
+            uploaded_by=self.teacher,
+        )
+        report = self._analyze_and_exclude(copied_words=200)
+        source = self._source(report, "Mismo archivo, subida anterior")
+
+        ReportSourceExclusionService(requested_by=self.teacher).restore(
+            document_id=self.document.id,
+            source_id=source.id,
+        )
+
+        self.assertEqual(self._percents(report)[0], Decimal("100.00"))
 
 
 class RiskLevelIgnoresAiTests(SourceExclusionTestMixin, TestCase):

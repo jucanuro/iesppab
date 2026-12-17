@@ -297,6 +297,7 @@ class SpanReportWriter:
 
         return {
             "same_hash": same_hash,
+            "same_uploader": bool(details.get("same_uploader")),
             "coverage_percent": str(min(coverage_percent, Decimal("100.00"))),
             "original_owner": details.get("original_owner", ""),
             "original_created_at": details.get("original_created_at", ""),
@@ -508,37 +509,13 @@ class ReportSourceExclusionService:
         return source
 
     def _recalculate(self, report: AnalysisReport) -> None:
-        engine = SpanSimilarityEngine()
-
         try:
-            alignment = engine.alignment_from_json(
-                report.span_alignment,
-                content=report.analyzed_content,
-                excluded_ranges=report.excluded_quote_ranges,
-            )
+            recalculate_span_report(report=report)
         except SpanAlignmentError as exc:
-            logger.warning(
-                "Alineación del reporte inválida al recalcular. report_id=%s",
-                report.id,
-                exc_info=True,
-            )
             raise ReportSourceExclusionError(
                 "Vuelve a analizar el documento para poder excluir fuentes."
             ) from exc
 
-        excluded_keys = set(
-            report.sources.filter(is_excluded=True).values_list(
-                "source_key",
-                flat=True,
-            )
-        )
-        result = engine.attribute(
-            content=report.analyzed_content,
-            alignment=alignment,
-            excluded_keys=excluded_keys,
-        )
-
-        SpanReportWriter().write(report=report, result=result, reset=False)
         self._revoke_certificate(report=report)
 
     def _revoke_certificate(self, report: AnalysisReport) -> None:
@@ -554,6 +531,109 @@ class ReportSourceExclusionService:
                 "Certificado revocado por recálculo del reporte. report_id=%s",
                 report.id,
             )
+
+
+AUTO_RESUBMISSION_REASON = (
+    "Reenvío del mismo trabajo por la misma persona "
+    "(excluido automáticamente)."
+)
+
+
+def recalculate_span_report(report: AnalysisReport) -> None:
+    """
+    Vuelve a repartir las palabras del reporte sin las fuentes excluidas y
+    guarda los nuevos % (no toca certificados). Lanza SpanAlignmentError si
+    la alineación guardada no sirve.
+    """
+    engine = SpanSimilarityEngine()
+
+    try:
+        alignment = engine.alignment_from_json(
+            report.span_alignment,
+            content=report.analyzed_content,
+            excluded_ranges=report.excluded_quote_ranges,
+        )
+    except SpanAlignmentError:
+        logger.warning(
+            "Alineación del reporte inválida al recalcular. report_id=%s",
+            report.id,
+            exc_info=True,
+        )
+        raise
+
+    excluded_keys = set(
+        report.sources.filter(is_excluded=True).values_list(
+            "source_key",
+            flat=True,
+        )
+    )
+    result = engine.attribute(
+        content=report.analyzed_content,
+        alignment=alignment,
+        excluded_keys=excluded_keys,
+    )
+
+    SpanReportWriter().write(report=report, result=result, reset=False)
+
+
+def exclude_own_resubmissions(report: AnalysisReport) -> list[ReportSource]:
+    """
+    Excluye del % los documentos internos que son un reenvío del mismo
+    trabajo (mismo archivo o cubren >= RESUBMISSION_COVERAGE_PERCENT del
+    texto) subidos por la MISMA persona que subió el documento analizado:
+    probar varias veces el mismo archivo no debe inflar la similitud.
+
+    Las copias de documentos subidos por otra persona siguen contando. La
+    fuente queda en "Fuentes excluidas" con su motivo, el aviso de reenvío
+    se sigue mostrando y el docente puede restaurarla.
+    """
+    sources = [
+        source
+        for source in report.sources.filter(is_excluded=False)
+        if source.resubmission.get("same_uploader")
+    ]
+
+    if not sources:
+        return []
+
+    now = timezone.now()
+
+    for source in sources:
+        source.is_excluded = True
+        source.excluded_by = None
+        source.excluded_at = now
+        source.exclusion_reason = AUTO_RESUBMISSION_REASON
+        source.save(
+            update_fields=[
+                "is_excluded",
+                "excluded_by",
+                "excluded_at",
+                "exclusion_reason",
+                "updated_at",
+            ]
+        )
+
+    try:
+        recalculate_span_report(report=report)
+    except SpanAlignmentError:
+        # Sin alineación no se puede repartir: se deja como estaba.
+        report.sources.filter(id__in=[source.id for source in sources]).update(
+            is_excluded=False,
+            excluded_at=None,
+            exclusion_reason="",
+        )
+        return []
+
+    logger.info(
+        "Reenvíos propios excluidos automáticamente. report_id=%s fuentes=%s "
+        "total=%s internal=%s",
+        report.id,
+        len(sources),
+        report.similarity_percent,
+        report.internal_similarity_percent,
+    )
+
+    return sources
 
 
 def resolve_analyzed_content(report: AnalysisReport) -> str:

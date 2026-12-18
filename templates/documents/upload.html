@@ -49,20 +49,48 @@
     </div>
 
     <!-- MODAL NUEVA VERSIÓN -->
-    <div x-show="versionDoc" x-cloak class="fixed inset-0 z-[75] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="versionTitle">
-        <div class="fixed inset-0 bg-slate-900/50" @click="versionDoc = null" aria-hidden="true"></div>
-        <form method="post" enctype="multipart/form-data" :action="versionDoc && versionDoc.url" class="relative w-full max-w-md rounded-xl2 border border-slate-200 bg-white p-5 shadow-lift" data-submit-spinner>
+    <div x-show="versionDoc" x-cloak class="fixed inset-0 z-[75] flex items-start justify-center overflow-y-auto p-3 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="versionTitle">
+        <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]" @click="versionDoc = null" aria-hidden="true"></div>
+        <form method="post" enctype="multipart/form-data" :action="versionDoc && versionDoc.url" x-data="{ fileName: '', drag: false }"
+              class="relative w-full max-w-lg overflow-hidden rounded-xl2 border border-slate-200 bg-white shadow-lift" data-submit-spinner>
             {% csrf_token %}
-            <h2 id="versionTitle" class="text-[15px] font-bold text-brand-900">Subir versión <span x-text="versionDoc && versionDoc.version"></span></h2>
-            <p class="mt-1 break-words text-[13px] font-semibold text-slate-800" x-text="versionDoc && versionDoc.title"></p>
-            <p class="mt-2 text-[12.5px] leading-5 text-slate-600">
-                Usa esto cuando corregiste el trabajo. Mantiene el título, alumno, asesor y curso; la bandeja mostrará la versión nueva y guardará el informe de cada versión. Las versiones anteriores no cuentan como fuente de similitud. Gasta un envío como cualquier subida.
-            </p>
-            <label for="version_file" class="field-label mt-3">Archivo corregido (PDF o DOCX, máx. 25 MB)</label>
-            <input id="version_file" name="document_file" type="file" required accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="field text-[13px]">
-            <div class="mt-4 flex justify-end gap-2">
-                <button type="button" class="btn btn-secondary btn-sm" @click="versionDoc = null">Cancelar</button>
-                <button type="submit" class="btn btn-primary btn-sm" data-loading-label="Subiendo…">Subir versión</button>
+            <div class="flex items-start gap-3 border-b border-slate-100 bg-gradient-to-br from-[#eef3ff] to-white px-5 py-4">
+                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#236bfd] text-white shadow-sm" aria-hidden="true">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5"/><path d="M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg>
+                </span>
+                <div class="min-w-0 flex-1">
+                    <h2 id="versionTitle" class="flex flex-wrap items-center gap-2 text-[15px] font-bold text-brand-900">Subir nueva versión <span class="rounded-full bg-[#236bfd]/10 px-2 py-0.5 text-[11px] font-bold text-[#236bfd]">v<span x-text="versionDoc && versionDoc.version"></span></span></h2>
+                    <p class="mt-0.5 truncate text-[12.5px] font-semibold text-slate-600" x-text="versionDoc && versionDoc.title"></p>
+                </div>
+                <button type="button" class="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600" @click="versionDoc = null" aria-label="Cerrar">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                </button>
+            </div>
+
+            <div class="space-y-4 px-5 py-4">
+                <ul class="grid gap-1.5 text-[12px] leading-5 text-slate-600 sm:grid-cols-2">
+                    <li class="flex gap-1.5"><span class="text-emerald-600" aria-hidden="true">✓</span>Mantiene título, alumno, asesor y curso</li>
+                    <li class="flex gap-1.5"><span class="text-emerald-600" aria-hidden="true">✓</span>Guarda el informe de cada versión</li>
+                    <li class="flex gap-1.5"><span class="text-emerald-600" aria-hidden="true">✓</span>Las anteriores no cuentan como fuente</li>
+                    <li class="flex gap-1.5"><span class="text-amber-600" aria-hidden="true">•</span>Gasta un envío como cualquier subida</li>
+                </ul>
+
+                <label for="version_file" class="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-6 text-center transition"
+                       :class="drag ? 'border-[#236bfd] bg-[#eef3ff]' : (fileName ? 'border-emerald-300 bg-emerald-50/60' : 'border-slate-300 bg-slate-50 hover:border-[#236bfd]/50 hover:bg-[#f4f8ff]')"
+                       @dragover.prevent="drag = true" @dragleave.prevent="drag = false"
+                       @drop.prevent.stop="drag = false; if ($event.dataTransfer.files.length) { $refs.versionFile.files = $event.dataTransfer.files; fileName = $event.dataTransfer.files[0].name; }">
+                    <svg class="h-7 w-7" :class="fileName ? 'text-emerald-600' : 'text-[#236bfd]'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M12 4 7 9M12 4l5 5M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
+                    <span class="max-w-full break-words text-[13px] font-bold" :class="fileName ? 'text-emerald-800' : 'text-slate-700'" x-text="fileName || 'Arrastra aquí el archivo corregido o haz clic'">Arrastra aquí el archivo corregido o haz clic</span>
+                    <span class="text-[11.5px] text-slate-500">PDF o DOCX · máx. 25 MB</span>
+                    <input id="version_file" x-ref="versionFile" name="document_file" type="file" required class="sr-only"
+                           accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                           @change="fileName = $event.target.files.length ? $event.target.files[0].name : ''">
+                </label>
+            </div>
+
+            <div class="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3 sm:flex-row sm:justify-end">
+                <button type="button" class="btn btn-secondary btn-sm justify-center" @click="versionDoc = null">Cancelar</button>
+                <button type="submit" class="btn btn-primary btn-sm justify-center" :disabled="!fileName" :class="!fileName && 'opacity-60 cursor-not-allowed'" data-loading-label="Subiendo…">Subir versión</button>
             </div>
         </form>
     </div>

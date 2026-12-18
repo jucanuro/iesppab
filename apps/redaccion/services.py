@@ -6,6 +6,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
+from django.conf import settings
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -43,6 +44,15 @@ MAX_SUMMARY_CHARS = 12000
 # grupos de BATCH_GROUP_SIZE por llamada al modelo (los grupos van en paralelo).
 MAX_BATCH_FRAGMENTS = 20
 BATCH_GROUP_SIZE = 5
+# Coincidencias más cortas que esto (tras unir las del mismo párrafo y fuente)
+# no se muestran: cifras sueltas o frases comunes no requieren reescritura.
+MIN_FRAGMENT_WORDS = 15
+
+
+def min_fragment_words() -> int:
+    return int(getattr(settings, "REDACCION_MIN_FRAGMENT_WORDS", MIN_FRAGMENT_WORDS))
+
+_WORD = re.compile(r"[^\W\d_]{2,}")
 
 # Valores si falta la fila del perfil (la migración las crea).
 DEFAULT_POLICIES = {
@@ -135,6 +145,11 @@ class Fragment:
     citation: dict = field(default_factory=dict)
     location: dict = field(default_factory=dict)
     offset: int | None = None
+    end: int | None = None
+
+    @property
+    def source_id(self):
+        return self.source.pk if self.source is not None else None
 
     @property
     def source_label(self) -> str:
@@ -184,6 +199,11 @@ AI_REASON = (
 
 
 def list_fragments(report: AnalysisReport) -> list[Fragment]:
+    return review_fragments(report)[0]
+
+
+def review_fragments(report: AnalysisReport) -> tuple[list[Fragment], int]:
+    """Fragmentos que vale la pena revisar y cuántos se omitieron por cortos."""
     fragments = _collect_fragments(report)
     content = resolve_analyzed_content(report)
     blocks = split_blocks(content) if content else []
@@ -200,7 +220,37 @@ def list_fragments(report: AnalysisReport) -> list[Fragment]:
         if blocks and offset is not None:
             fragment.location = locate(blocks, offset)
         kept.append(fragment)
-    return kept
+    merged = _merge_same_paragraph(kept, content)
+    useful = [f for f in merged if word_count(f.text) >= min_fragment_words()]
+    return useful, len(merged) - len(useful)
+
+
+def word_count(text: str) -> int:
+    return len(_WORD.findall(text or ""))
+
+
+def _merge_same_paragraph(fragments: list[Fragment], content: str) -> list[Fragment]:
+    """Une coincidencias seguidas del mismo párrafo y la misma fuente en un solo tramo."""
+    result: list[Fragment] = []
+    for fragment in fragments:
+        previous = result[-1] if result else None
+        if (
+            previous is not None
+            and fragment.kind == FragmentKind.SIMILARITY
+            and previous.kind == FragmentKind.SIMILARITY
+            and previous.location
+            and previous.location.get("paragraph") == fragment.location.get("paragraph")
+            and previous.source_id == fragment.source_id
+        ):
+            start, end = previous.offset, max(previous.end or 0, fragment.end or 0)
+            if content and start is not None and end > start:
+                previous.text = _trim(content[start:end])
+            else:
+                previous.text = _trim(f"{previous.text} … {fragment.text}")
+            previous.end = end
+            continue
+        result.append(fragment)
+    return result
 
 
 def _collect_fragments(report: AnalysisReport) -> list[Fragment]:
@@ -226,6 +276,7 @@ def _collect_fragments(report: AnalysisReport) -> list[Fragment]:
                 source=finding.source,
                 citation=build_citation(finding.source),
                 offset=finding.start_offset,
+                end=finding.end_offset,
             )
         )
 

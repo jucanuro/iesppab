@@ -107,6 +107,7 @@
             <button type="button" role="tab" :aria-selected="tab === 'sim'" @click="tab = 'sim'" :class="tab === 'sim' ? 'border-[#236bfd] bg-[#236bfd] text-white shadow-sm' : 'border-slate-200 bg-white text-slate-600 hover:border-[#236bfd]/40'" class="inline-flex h-9 items-center gap-2 rounded-full border px-4 text-[12px] font-bold transition">Coincidencias con fuentes <span class="rounded-full bg-black/10 px-2 text-[11px]">{{ similarity_fragments|length }}</span></button>
             <button type="button" role="tab" :aria-selected="tab === 'ai'" @click="tab = 'ai'" :class="tab === 'ai' ? 'border-violet-600 bg-violet-600 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-600 hover:border-violet-300'" class="inline-flex h-9 items-center gap-2 rounded-full border px-4 text-[12px] font-bold transition">Posible texto de IA <span class="rounded-full bg-black/10 px-2 text-[11px]">{{ ai_fragments|length }}</span></button>
         </div>
+        {% if omitted_fragments %}<p class="text-[11.5px] text-slate-500">Se omitieron {{ omitted_fragments }} coincidencia{{ omitted_fragments|pluralize }} muy corta{{ omitted_fragments|pluralize }} (menos de {{ min_fragment_words }} palabras, como cifras o frases comunes): no necesitan reescribirse. Las coincidencias seguidas de un mismo párrafo y fuente se muestran juntas.</p>{% endif %}
 
         <section aria-label="Coincidencias con fuentes" class="space-y-3" x-show="tab === 'sim'">
             <h2 class="sr-only">Coincidencias con fuentes ({{ similarity_fragments|length }})</h2>

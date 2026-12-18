@@ -121,6 +121,8 @@ class DiffTests(SimpleTestCase):
         self.assertTrue(any(p["changed"] and p["text"] == "blanco" for p in diff["right"]))
 
 
+# Los textos de prueba son cortos; el filtro de longitud se prueba aparte.
+@override_settings(REDACCION_MIN_FRAGMENT_WORDS=1)
 class BaseAsistente(TestCase):
     def setUp(self):
         self.institution = Institution.objects.create(name="Inst", slug="inst")
@@ -486,3 +488,59 @@ class OmitirPortadaTests(BaseAsistente):
         )
         textos = [f.text for f in list_fragments(self.report)]
         self.assertEqual(textos, ["La metodologia aplicada fue cuantitativa."])
+
+
+@override_settings(REDACCION_MIN_FRAGMENT_WORDS=15)
+class FragmentosUtilesTests(BaseAsistente):
+    def preparar(self, piezas):
+        """piezas: lista de (texto, fuente); se escriben en un mismo párrafo."""
+        content = " ".join(texto for texto, _ in piezas)
+        self.report.analyzed_content = content
+        self.report.save()
+        self.report.findings.all().delete()
+        inicio = 0
+        for texto, fuente in piezas:
+            self.report.findings.create(
+                source=fuente, finding_type=FindingType.SIMILARITY, start_offset=inicio,
+                end_offset=inicio + len(texto), text_excerpt=texto, confidence_percent=Decimal("90"),
+            )
+            inicio += len(texto) + 1
+
+    def test_coincidencia_corta_se_omite(self):
+        from apps.redaccion.services import review_fragments
+
+        self.preparar([("fueron de 62,2 % y 90,2 %, respectivamente", self.source)])
+        fragmentos, omitidos = review_fragments(self.report)
+        self.assertEqual(fragmentos, [])
+        self.assertEqual(omitidos, 1)
+
+    def test_tramos_del_mismo_parrafo_y_fuente_se_unen(self):
+        from apps.redaccion.services import review_fragments
+
+        a = "la autonomía intelectual y la argumentación académica"
+        b = "son competencias que el estudiante desarrolla con lectura crítica y escritura constante"
+        self.preparar([(a, self.source), (b, self.source)])
+        fragmentos, omitidos = review_fragments(self.report)
+        self.assertEqual(len(fragmentos), 1)
+        self.assertEqual(fragmentos[0].text, f"{a} {b}")
+        self.assertEqual(omitidos, 0)
+
+    def test_fuentes_distintas_no_se_unen(self):
+        from apps.redaccion.services import review_fragments
+
+        otra = ReportSource.objects.create(
+            report=self.report, source_type=SourceType.WEB, title="Otra",
+            url="https://example.com/b", domain="example.com", matched_percent=Decimal("5"),
+        )
+        a = "la autonomía intelectual y la argumentación académica"
+        b = "son competencias que el estudiante desarrolla con lectura crítica y escritura constante"
+        self.preparar([(a, self.source), (b, otra)])
+        fragmentos, omitidos = review_fragments(self.report)
+        self.assertEqual(fragmentos, [])
+        self.assertEqual(omitidos, 2)
+
+    def test_la_pagina_avisa_cuantas_se_omitieron(self):
+        self.activar()
+        self.preparar([("fueron de 62,2 % y 90,2 %, respectivamente", self.source)])
+        response = self.client.get(self.url)
+        self.assertContains(response, "Se omitieron 1 coincidencia muy corta")

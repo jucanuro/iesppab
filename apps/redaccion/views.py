@@ -17,7 +17,8 @@ from apps.redaccion.services import (
     MODES_BY_KIND,
     AssistantPolicy,
     WritingAssistantService,
-    list_fragments,
+    min_fragment_words,
+    review_fragments,
     word_diff,
 )
 from apps.reports.models import AnalysisReport
@@ -79,7 +80,7 @@ class WritingAssistantView(LoginRequiredMixin, View):
 
     def _render(self, request, document, report, *, result=None, error="", summary=None, results=None, batch=None, mode=""):
         allowance = AssistantPolicy.allowance(request.user)
-        fragments = list_fragments(report)
+        fragments, omitted = review_fragments(report)
         results = dict(results or {})
         if result:
             results[result["ref"]] = result
@@ -100,6 +101,8 @@ class WritingAssistantView(LoginRequiredMixin, View):
                 "batch_mode": mode or "PARAPHRASE_STANDARD",
                 "modes": [(m.value, m.label) for m in MODES_BY_KIND[FragmentKind.SIMILARITY]],
                 "total_fragments": len(fragments),
+                "omitted_fragments": omitted,
+                "min_fragment_words": min_fragment_words(),
                 "can_new_version": (
                     not document.is_voided
                     and not document.is_superseded

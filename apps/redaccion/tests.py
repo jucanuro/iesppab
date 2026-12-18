@@ -124,7 +124,7 @@ class AsistenteTestCase(BaseAsistente):
     def test_registra_uso_y_muestra_comparacion_con_cita(self):
         self.activar()
         response, _ = self.pedir()
-        self.assertContains(response, "Cita sugerida")
+        self.assertContains(response, "Citar:")
         self.assertContains(response, "<mark")
         usage = AssistantUsage.objects.get()
         self.assertEqual(usage.user, self.student)
@@ -306,8 +306,8 @@ class SugerenciaDebajoTests(BaseAsistente):
     def test_sugerencia_bajo_el_fragmento_con_boton_copiar(self):
         self.activar()
         response, _ = self.pedir()
-        self.assertContains(response, "Tu texto actual")
-        self.assertContains(response, "Texto sugerido")
+        self.assertContains(response, "Tu texto</p>")
+        self.assertContains(response, "Sugerido</p>")
         self.assertContains(response, 'class="copy-btn')
         self.assertContains(response, "La investigación siguió un enfoque cuantitativo")
         # El resultado va dentro de la tarjeta del fragmento.
@@ -352,7 +352,7 @@ class LoteTests(BaseAsistente):
         response, ask = self.pedir_lote()
         self.assertEqual(ask.call_count, 1)
         self.assertContains(response, 'class="copy-btn', count=2)  # los 2 de similitud; el de IA no reescribe
-        self.assertContains(response, "Tu texto actual", count=2)
+        self.assertContains(response, "Tu texto</p>", count=2)
         self.assertEqual(AssistantUsage.objects.count(), 3)
 
     def test_el_lote_cuenta_como_una_consulta(self):
@@ -392,3 +392,38 @@ class LoteTests(BaseAsistente):
         response = self.client.get(self.url)
         self.assertContains(response, 'name="action" value="batch"', count=1)
         self.assertNotContains(response, "Parafraseo fluido</button>")
+
+
+class PortadaTests(SimpleTestCase):
+    def test_body_start_salta_la_portada(self):
+        from apps.redaccion.location import body_start, split_blocks
+
+        cuerpo = "palabra " * 60
+        texto = f"UNIVERSIDAD NACIONAL\n\nTitulo de la tesis\n\n{cuerpo}\n\nOtro parrafo."
+        blocks = split_blocks(texto)
+        self.assertEqual(body_start(blocks), texto.index("palabra"))
+
+
+class OmitirPortadaTests(BaseAsistente):
+    def test_fragmento_en_la_portada_no_se_lista(self):
+        from apps.documents.models import DocumentText
+        from apps.redaccion.services import list_fragments
+
+        cuerpo = "La metodologia aplicada fue cuantitativa. " * 12
+        portada = "UNIVERSIDAD NACIONAL DE EDUCACION"
+        content = f"{portada}\n\n{cuerpo}"
+        self.report.analyzed_content = content
+        self.report.save()
+        self.report.findings.all().delete()
+        self.report.findings.create(
+            source=self.source, finding_type=FindingType.SIMILARITY, start_offset=0,
+            end_offset=len(portada), text_excerpt=portada, confidence_percent=Decimal("90"),
+        )
+        inicio = content.index("La metodologia")
+        self.report.findings.create(
+            source=self.source, finding_type=FindingType.SIMILARITY, start_offset=inicio,
+            end_offset=inicio + 40, text_excerpt="La metodologia aplicada fue cuantitativa.",
+            confidence_percent=Decimal("90"),
+        )
+        textos = [f.text for f in list_fragments(self.report)]
+        self.assertEqual(textos, ["La metodologia aplicada fue cuantitativa."])

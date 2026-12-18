@@ -87,3 +87,17 @@ def describe(loc: dict) -> str:
     text = f"{where}párrafo {loc['paragraph_in_section'] if loc.get('section') else loc['paragraph']}"
     text += f" (párrafo {loc['paragraph']} de {loc['total']} del documento)"
     return text
+
+
+MIN_PROSE_WORDS = 40
+
+
+def body_start(blocks: list[Block]) -> int:
+    """
+    Offset donde empieza el cuerpo del trabajo: el primer párrafo de prosa (40+
+    palabras). Lo anterior es portada, dedicatoria o índice: no se sugiere nada ahí.
+    """
+    for block in blocks:
+        if not block.is_heading and len(block.text.split()) >= MIN_PROSE_WORDS:
+            return block.start
+    return 0

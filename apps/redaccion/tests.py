@@ -48,6 +48,65 @@ class LlmJsonTests(SimpleTestCase):
             llm.parse_json("no es json")
 
 
+def _respuesta(status, payload=None):
+    response = mock.Mock(status_code=status, text="detalle")
+    response.json.return_value = payload or {}
+    return response
+
+
+def _gemini_ok(texto='{"a": 1}'):
+    return _respuesta(200, {"candidates": [{"content": {"parts": [{"text": texto}]}}]})
+
+
+@override_settings(
+    REDACCION_LLM_PROVIDER="gemini",
+    REDACCION_LLM_MODEL="principal",
+    REDACCION_LLM_FALLBACK_MODELS="reserva",
+    GEMINI_API_KEY="clave",
+)
+class LlmFallbackTests(SimpleTestCase):
+    def _modelos(self, post):
+        return [call.args[0].split("/models/")[1].split(":")[0] for call in post.call_args_list]
+
+    def test_principal_responde_sin_usar_reserva(self):
+        with mock.patch("apps.redaccion.llm.requests.post", return_value=_gemini_ok()) as post:
+            answer = llm.ask_json("s", "p")
+        self.assertEqual(answer.model, "principal")
+        self.assertEqual(self._modelos(post), ["principal"])
+
+    def test_saturado_usa_el_modelo_de_reserva(self):
+        with mock.patch(
+            "apps.redaccion.llm.requests.post", side_effect=[_respuesta(503), _gemini_ok()]
+        ) as post:
+            answer = llm.ask_json("s", "p")
+        self.assertEqual(answer.model, "reserva")
+        self.assertEqual(answer.data, {"a": 1})
+        self.assertEqual(self._modelos(post), ["principal", "reserva"])
+
+    def test_timeout_usa_el_modelo_de_reserva(self):
+        with mock.patch(
+            "apps.redaccion.llm.requests.post",
+            side_effect=[llm.requests.ReadTimeout("lento"), _gemini_ok()],
+        ):
+            self.assertEqual(llm.ask_json("s", "p").model, "reserva")
+
+    def test_todos_saturados_da_mensaje_claro(self):
+        with mock.patch("apps.redaccion.llm.requests.post", return_value=_respuesta(503)):
+            with self.assertRaisesMessage(AssistantProviderError, "saturado"):
+                llm.ask_json("s", "p")
+
+    def test_clave_invalida_no_prueba_reserva(self):
+        with mock.patch("apps.redaccion.llm.requests.post", return_value=_respuesta(400)) as post:
+            with self.assertRaisesMessage(AssistantProviderError, "no respondió correctamente"):
+                llm.ask_json("s", "p")
+        self.assertEqual(post.call_count, 1)
+
+    @override_settings(REDACCION_LLM_FALLBACK_MODELS="")
+    def test_sin_variable_usa_reserva_por_defecto(self):
+        self.assertEqual(llm.fallback_models("gemini", "principal"), ["gemini-3.1-flash-lite"])
+        self.assertEqual(llm.fallback_models("gemini", "gemini-3.1-flash-lite"), [])
+
+
 class PromptTests(SimpleTestCase):
     def test_prompt_prohibe_evadir_y_no_menciona_porcentajes_objetivo(self):
         self.assertIn("Nunca ayudes a ocultar", SYSTEM_PROMPT)

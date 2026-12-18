@@ -28,6 +28,9 @@ def looks_like_heading(text: str) -> bool:
         return False
     if text.endswith((".", ",", ";")) and not _NUMBERED.match(text):
         return False
+    # Portadas y listas de nombres («AUTOR : APELLIDO, Nombre») no son secciones.
+    if ":" in text or "," in text:
+        return False
     letters = [c for c in text if c.isalpha()]
     if not letters:
         return False

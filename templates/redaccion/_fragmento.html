@@ -12,4 +12,5 @@
             {% endfor %}
         </form>
     {% endif %}
+    {% if result and result.ref == fragment.ref %}{% include "redaccion/_resultado.html" %}{% endif %}
 </article>

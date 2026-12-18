@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import difflib
 import re
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from django.utils import timezone
@@ -26,12 +28,21 @@ from apps.redaccion.models import (
     FragmentKind,
     UsageStatus,
 )
-from apps.redaccion.prompts import SYSTEM_PROMPT, build_prompt, build_summary_prompt
+from apps.redaccion.prompts import (
+    SYSTEM_PROMPT,
+    build_batch_prompt,
+    build_prompt,
+    build_summary_prompt,
+)
 from apps.reports.models import AnalysisReport, FindingType, ReportSource
 from apps.reports.services import resolve_analyzed_content
 
 MAX_FRAGMENT_CHARS = 2000
 MAX_SUMMARY_CHARS = 12000
+# Una solicitud general atiende hasta MAX_BATCH_FRAGMENTS fragmentos, en
+# grupos de BATCH_GROUP_SIZE por llamada al modelo (los grupos van en paralelo).
+MAX_BATCH_FRAGMENTS = 20
+BATCH_GROUP_SIZE = 5
 
 # Valores si falta la fila del perfil (la migración las crea).
 DEFAULT_POLICIES = {
@@ -90,9 +101,13 @@ class AssistantPolicy:
     def used_this_month(user: User) -> int:
         now = timezone.localtime()
         start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        return AssistantUsage.objects.filter(
+        rows = AssistantUsage.objects.filter(
             user=user, status=UsageStatus.OK, created_at__gte=start
-        ).count()
+        )
+        # Las sugerencias pedidas juntas (mismo lote) cuentan como una consulta.
+        singles = rows.filter(batch__isnull=True).count()
+        batches = rows.exclude(batch__isnull=True).values("batch").distinct().count()
+        return singles + batches
 
     @classmethod
     def allowance(cls, user: User) -> UsageAllowance:
@@ -451,3 +466,137 @@ class WritingAssistantService:
         usage.model_name = answer.model
         usage.save()
         return usage
+
+
+    @classmethod
+    def request_batch(
+        cls, *, user: User, document: Document, report: AnalysisReport, mode: str, offset: int = 0
+    ) -> dict:
+        """
+        Sugerencias para varios fragmentos con una sola solicitud (una consulta
+        del tope mensual). Los fragmentos de posible IA siempre reciben solo
+        orientación, sea cual sea el modo elegido.
+        """
+        allowance = AssistantPolicy.allowance(user)
+        if not allowance.enabled:
+            raise AssistantDisabledError(allowance.reason)
+        if not allowance.can_use:
+            raise AssistantLimitError(
+                "Alcanzaste el tope de consultas de este mes. Podrás volver a usarlo el próximo mes."
+            )
+        if mode not in MODES_BY_KIND[FragmentKind.SIMILARITY]:
+            raise AssistantFragmentError("Elige una forma de ayuda válida.")
+
+        fragments = list_fragments(report)
+        offset = max(offset, 0)
+        chunk = fragments[offset : offset + MAX_BATCH_FRAGMENTS]
+        if not chunk:
+            raise AssistantFragmentError("No hay fragmentos por revisar.")
+
+        items = []
+        for fragment in chunk:
+            effective = mode if fragment.kind == FragmentKind.SIMILARITY else AssistantMode.GUIDANCE
+            citation = fragment.citation or {}
+            items.append(
+                {
+                    "fragment": fragment,
+                    "mode": effective,
+                    "payload": {
+                        "id": fragment.ref,
+                        "kind": fragment.kind,
+                        "mode": effective,
+                        "text": fragment.text,
+                        "location": fragment.location_text,
+                        "source_title": fragment.source.display_title if fragment.source else "",
+                        "in_text": citation.get("in_text", ""),
+                        "reference": citation.get("reference", ""),
+                    },
+                }
+            )
+
+        groups = [items[i : i + BATCH_GROUP_SIZE] for i in range(0, len(items), BATCH_GROUP_SIZE)]
+
+        def run(group):
+            return llm.ask_json(SYSTEM_PROMPT, build_batch_prompt([g["payload"] for g in group]))
+
+        outcomes: list = []
+        with ThreadPoolExecutor(max_workers=min(len(groups), 4)) as pool:
+            futures = [pool.submit(run, group) for group in groups]
+            for future in futures:
+                try:
+                    outcomes.append(future.result())
+                except AssistantProviderError as exc:
+                    outcomes.append(exc)
+
+        if all(isinstance(outcome, AssistantProviderError) for outcome in outcomes):
+            error = outcomes[0]
+            AssistantUsage.objects.create(
+                user=user,
+                document=document,
+                fragment_kind=FragmentKind.DOCUMENT,
+                fragment_ref=f"lote:{offset}",
+                fragment_text=f"Sugerencias para {len(chunk)} fragmentos",
+                mode=mode,
+                status=UsageStatus.ERROR,
+                error_message=str(error)[:300],
+            )
+            raise error
+
+        batch_id = uuid.uuid4()
+        results: dict[str, dict] = {}
+        failed = 0
+        for group, outcome in zip(groups, outcomes):
+            if isinstance(outcome, AssistantProviderError):
+                failed += len(group)
+                continue
+            by_id = {
+                str(entry.get("id")): entry
+                for entry in (outcome.data.get("items") or [])
+                if isinstance(entry, dict)
+            }
+            for item in group:
+                fragment = item["fragment"]
+                entry = by_id.get(fragment.ref)
+                if not entry:
+                    failed += 1
+                    continue
+                citation = fragment.citation or {}
+                response = {
+                    **normalize_answer(entry, item["mode"]),
+                    "citation": citation,
+                    "reason": fragment.reason,
+                    "location": fragment.location_text,
+                }
+                AssistantUsage.objects.create(
+                    user=user,
+                    document=document,
+                    batch=batch_id,
+                    fragment_kind=fragment.kind,
+                    fragment_ref=fragment.ref,
+                    fragment_location=fragment.location_text,
+                    fragment_text=fragment.text,
+                    mode=item["mode"],
+                    source_title=(fragment.source.display_title if fragment.source else "")[:300],
+                    suggested_citation=citation.get("reference", ""),
+                    response=response,
+                    provider=outcome.provider,
+                    model_name=outcome.model,
+                )
+                results[fragment.ref] = {
+                    "ref": fragment.ref,
+                    "mode": item["mode"],
+                    "mode_label": AssistantMode(item["mode"]).label,
+                    "original": fragment.text,
+                    "answer": response,
+                    "diff": word_diff(fragment.text, response["propuesta"]) if response["propuesta"] else None,
+                }
+
+        return {
+            "results": results,
+            "failed": failed,
+            "processed": len(chunk),
+            "total": len(fragments),
+            "next_offset": offset + len(chunk) if offset + len(chunk) < len(fragments) else None,
+            "start": offset + 1,
+            "end": offset + len(chunk),
+        }

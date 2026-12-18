@@ -12,7 +12,9 @@ from apps.documents.models import Document
 from apps.documents.services import can_manage_document
 from apps.redaccion.exceptions import AssistantError
 from apps.redaccion.citations import CITATION_KINDS, build_apa_reference
+from apps.redaccion.models import FragmentKind
 from apps.redaccion.services import (
+    MODES_BY_KIND,
     AssistantPolicy,
     WritingAssistantService,
     list_fragments,
@@ -51,9 +53,38 @@ class WritingAssistantView(LoginRequiredMixin, View):
             )
         return self._render(request, document, report, summary=usage.response)
 
-    def _render(self, request, document, report, *, result=None, error="", summary=None):
+    def _batch(self, request, document, report):
+        try:
+            offset = int(request.POST.get("offset") or 0)
+        except ValueError:
+            offset = 0
+        try:
+            outcome = WritingAssistantService.request_batch(
+                user=request.user,
+                document=document,
+                report=report,
+                mode=request.POST.get("mode", ""),
+                offset=offset,
+            )
+        except AssistantError as exc:
+            return self._render(request, document, report, error=str(exc))
+        except Exception:
+            logger.exception("Asistente de redacción: error en lote. document_id=%s", document.id)
+            return self._render(
+                request, document, report, error="No se pudieron generar las sugerencias. Inténtalo de nuevo."
+            )
+        return self._render(
+            request, document, report, results=outcome["results"], batch=outcome, mode=request.POST.get("mode", "")
+        )
+
+    def _render(self, request, document, report, *, result=None, error="", summary=None, results=None, batch=None, mode=""):
         allowance = AssistantPolicy.allowance(request.user)
         fragments = list_fragments(report)
+        results = dict(results or {})
+        if result:
+            results[result["ref"]] = result
+        for fragment in fragments:
+            fragment.result = results.get(fragment.ref)
         similarity = [f for f in fragments if f.kind == "SIMILARITY"]
         ai = [f for f in fragments if f.kind == "AI"]
         return render(
@@ -65,7 +96,10 @@ class WritingAssistantView(LoginRequiredMixin, View):
                 "allowance": allowance,
                 "similarity_fragments": similarity,
                 "ai_fragments": ai,
-                "result": result,
+                "batch": batch,
+                "batch_mode": mode or "PARAPHRASE_STANDARD",
+                "modes": [(m.value, m.label) for m in MODES_BY_KIND[FragmentKind.SIMILARITY]],
+                "total_fragments": len(fragments),
                 "can_new_version": (
                     not document.is_voided
                     and not document.is_superseded
@@ -84,6 +118,8 @@ class WritingAssistantView(LoginRequiredMixin, View):
         document, report = self._load(request, pk)
         if request.POST.get("action") == "summary":
             return self._summary(request, document, report)
+        if request.POST.get("action") == "batch":
+            return self._batch(request, document, report)
         ref = request.POST.get("fragment", "")
         mode = request.POST.get("mode", "")
         try:

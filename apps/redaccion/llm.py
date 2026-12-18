@@ -24,13 +24,13 @@ GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:ge
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 
 DEFAULT_MODELS = {
-    "gemini": "gemini-3.6-flash",
+    "gemini": "gemini-3.5-flash-lite",
     "anthropic": "claude-haiku-5-5",
 }
 # Modelo de respaldo si el principal está saturado (REDACCION_LLM_FALLBACK_MODEL
 # lo cambia; vacío en "none" lo desactiva).
 DEFAULT_FALLBACKS = {
-    "gemini": "gemini-3.5-flash",
+    "gemini": "gemini-3.1-flash-lite",
     "anthropic": "claude-sonnet-5-5",
 }
 BUSY_MESSAGE = (

@@ -98,6 +98,13 @@ class AssistantUsage(TimeStampedModel):
         related_name="assistant_usages",
         verbose_name=_("Documento"),
     )
+    batch = models.UUIDField(
+        null=True,
+        blank=True,
+        db_index=True,
+        verbose_name=_("Lote"),
+        help_text=_("Las sugerencias pedidas juntas comparten lote y cuentan como una consulta."),
+    )
     fragment_kind = models.CharField(
         max_length=20, choices=FragmentKind.choices, verbose_name=_("Tipo de fragmento")
     )

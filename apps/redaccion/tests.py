@@ -62,7 +62,7 @@ class DiffTests(SimpleTestCase):
         self.assertTrue(any(p["changed"] and p["text"] == "blanco" for p in diff["right"]))
 
 
-class AsistenteTestCase(TestCase):
+class BaseAsistente(TestCase):
     def setUp(self):
         self.institution = Institution.objects.create(name="Inst", slug="inst")
         self.student = User.objects.create_user(
@@ -112,6 +112,9 @@ class AsistenteTestCase(TestCase):
             )
         return response, ask
 
+
+
+class AsistenteTestCase(BaseAsistente):
     def test_apagado_por_defecto(self):
         response, ask = self.pedir()
         self.assertContains(response, "no está activo")
@@ -230,7 +233,7 @@ class CitasTests(SimpleTestCase):
         self.assertIn("(s. f.)", ref["text"])
 
 
-class ResumenTests(AsistenteTestCase):
+class ResumenTests(BaseAsistente):
     def test_resumen_registra_uso(self):
         from apps.documents.models import DocumentText
 
@@ -287,7 +290,7 @@ class UbicacionTests(SimpleTestCase):
         self.assertFalse(looks_like_heading("Esta es una oración completa que termina con punto."))
 
 
-class VersionMejoradaTests(AsistenteTestCase):
+class VersionMejoradaTests(BaseAsistente):
     def test_muestra_formulario_de_nueva_version(self):
         response = self.client.get(self.url)
         self.assertContains(response, reverse("documents:new-version", args=[self.document.id]))
@@ -299,7 +302,7 @@ class VersionMejoradaTests(AsistenteTestCase):
         self.assertNotContains(response, "Subir versión mejorada")
 
 
-class SugerenciaDebajoTests(AsistenteTestCase):
+class SugerenciaDebajoTests(BaseAsistente):
     def test_sugerencia_bajo_el_fragmento_con_boton_copiar(self):
         self.activar()
         response, _ = self.pedir()
@@ -307,11 +310,85 @@ class SugerenciaDebajoTests(AsistenteTestCase):
         self.assertContains(response, "Texto sugerido")
         self.assertContains(response, 'class="copy-btn')
         self.assertContains(response, "La investigación siguió un enfoque cuantitativo")
-        # El resultado va dentro de la tarjeta del fragmento, no en un bloque aparte arriba.
-        self.assertEqual(response.content.decode().count('id="resultado"'), 1)
+        # El resultado va dentro de la tarjeta del fragmento.
+        self.assertContains(response, 'aria-label="Sugerencia"', count=1)
 
     def test_portada_no_es_seccion(self):
         from apps.redaccion.location import looks_like_heading
 
         self.assertFalse(looks_like_heading("GRADUANDO : BELLIDO LARA, Vilma Nérida SECCIÓN : MAESTRÍA"))
         self.assertTrue(looks_like_heading("OBJETIVOS"))
+
+
+class LoteTests(BaseAsistente):
+    def setUp(self):
+        super().setUp()
+        self.finding2 = self.report.findings.create(
+            source=self.source, finding_type=FindingType.SIMILARITY,
+            start_offset=len(TEXTO) + 1, end_offset=len(TEXTO) + 40,
+            text_excerpt="Otro fragmento que coincide con la misma fuente web.",
+            confidence_percent=Decimal("80"),
+        )
+        self.ai = self.report.findings.create(
+            finding_type=FindingType.AI_GENERATED, start_offset=500, end_offset=540,
+            text_excerpt="Texto generico y vago sin ejemplos propios", confidence_percent=Decimal("90"),
+        )
+        self.activar()
+
+    def fake(self, system, prompt):
+        items = [
+            {**RESPUESTA, "id": f"sim:{self.finding.id}"},
+            {**RESPUESTA, "id": f"sim:{self.finding2.id}"},
+            {**RESPUESTA, "id": f"ia:{self.ai.id}"},
+        ]
+        return LlmAnswer(data={"items": items}, provider="gemini", model="m")
+
+    def pedir_lote(self, mode=AssistantMode.PARAPHRASE_STANDARD, offset=0):
+        with mock.patch("apps.redaccion.services.llm.ask_json", side_effect=self.fake) as ask:
+            response = self.client.post(self.url, {"action": "batch", "mode": mode, "offset": offset})
+        return response, ask
+
+    def test_un_boton_sugiere_para_todos_con_copiar(self):
+        response, ask = self.pedir_lote()
+        self.assertEqual(ask.call_count, 1)
+        self.assertContains(response, 'class="copy-btn', count=2)  # los 2 de similitud; el de IA no reescribe
+        self.assertContains(response, "Tu texto actual", count=2)
+        self.assertEqual(AssistantUsage.objects.count(), 3)
+
+    def test_el_lote_cuenta_como_una_consulta(self):
+        AssistantRolePolicy.objects.filter(profile="STUDENT").update(monthly_limit=1)
+        self.pedir_lote()
+        from apps.redaccion.services import AssistantPolicy
+
+        self.assertEqual(AssistantPolicy.used_this_month(self.student), 1)
+        response, ask = self.pedir_lote()
+        self.assertContains(response, "tope de consultas")
+        ask.assert_not_called()
+
+    def test_ia_solo_orientacion_aunque_se_pida_parafraseo(self):
+        self.pedir_lote(mode=AssistantMode.PARAPHRASE_FLUENT)
+        usage = AssistantUsage.objects.get(fragment_ref=f"ia:{self.ai.id}")
+        self.assertEqual(usage.mode, AssistantMode.GUIDANCE)
+        self.assertEqual(usage.response["propuesta"], "")
+
+    def test_si_todo_falla_no_consume_cupo(self):
+        with mock.patch(
+            "apps.redaccion.services.llm.ask_json", side_effect=AssistantProviderError("caído")
+        ):
+            response = self.client.post(
+                self.url, {"action": "batch", "mode": AssistantMode.PARAPHRASE_STANDARD}
+            )
+        self.assertContains(response, "caído")
+        from apps.redaccion.services import AssistantPolicy
+
+        self.assertEqual(AssistantPolicy.used_this_month(self.student), 0)
+
+    def test_modo_invalido(self):
+        response, ask = self.pedir_lote(mode="SUMMARY")
+        self.assertContains(response, "forma de ayuda válida")
+        ask.assert_not_called()
+
+    def test_pagina_ofrece_un_solo_selector_general(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, 'name="action" value="batch"', count=1)
+        self.assertNotContains(response, "Parafraseo fluido</button>")

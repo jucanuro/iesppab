@@ -110,3 +110,45 @@ def build_summary_prompt(text: str) -> str:
         "trabajo ni inventes contenido que no esté en el texto.\n\n"
         f'Texto (entre triples comillas):\n"""{text}"""\n\n{SUMMARY_SHAPE}'
     )
+
+
+BATCH_SHAPE = """Devuelve exactamente este JSON, con un elemento por fragmento y el mismo "id" que recibiste:
+{
+  "items": [
+    {
+      "id": "id del fragmento",
+      "explicacion": "por qué se marcó y qué conviene mejorar (2 a 3 oraciones)",
+      "propuesta": "texto propuesto o cadena vacía si el modo no reescribe",
+      "terminos_clave": ["términos técnicos que deben conservarse"],
+      "sugerencias": ["2 a 4 acciones concretas para que el estudiante mejore por su cuenta"]
+    }
+  ]
+}"""
+
+
+def build_batch_prompt(items: list[dict]) -> str:
+    """Cada item: id, kind, mode, text, location, source_title, in_text, reference."""
+    blocks = []
+    for item in items:
+        lines = [f'--- Fragmento id="{item["id"]}" ---']
+        if item["kind"] == FragmentKind.SIMILARITY:
+            lines.append("Coincide con una fuente detectada por el sistema.")
+            if item.get("source_title"):
+                lines.append(f"Fuente detectada: {item['source_title']}")
+            if item.get("in_text"):
+                lines.append(f"Cita en el texto sugerida: {item['in_text']}")
+            if item.get("reference"):
+                lines.append(f"Referencia sugerida: {item['reference']}")
+        else:
+            lines.append(AI_CONTEXT)
+        if item.get("location"):
+            lines.append(f"Ubicación en el documento: {item['location']}")
+        lines.append(f"Modo: {MODE_INSTRUCTIONS[item['mode']]}")
+        lines.append(f'Texto del estudiante: """{item["text"]}"""')
+        blocks.append("\n".join(lines))
+    return (
+        "Atiende cada fragmento por separado, con las reglas de su modo.\n\n"
+        + "\n\n".join(blocks)
+        + "\n\n"
+        + BATCH_SHAPE
+    )

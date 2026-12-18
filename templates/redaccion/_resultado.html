@@ -1,41 +1,35 @@
-{% comment %}Sugerencia bajo el fragmento: texto original arriba, propuesta abajo con botón copiar.{% endcomment %}
-<section class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4" aria-label="Sugerencia">
-    <p class="eyebrow">{{ result.mode_label }}</p>
-    <h3 class="mt-1 text-[13px] font-bold text-slate-800">Por qué se marcó</h3>
-    <p class="mt-1 text-[12.5px] leading-6 text-slate-700">{{ result.answer.explicacion }}</p>
-
+{% comment %}Sugerencia dentro del fragmento: solo lo necesario.{% endcomment %}
+<div class="mt-2" aria-label="Sugerencia">
     {% if result.diff %}
-        <p class="mt-4 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">Tu texto actual</p>
-        <p class="mt-1 rounded-lg border border-slate-200 bg-white p-3 text-[12.5px] leading-6">{% for part in result.diff.left %}{% if part.changed %}<mark class="rounded bg-red-100 px-0.5">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %} {% endfor %}</p>
+        <p class="text-[10.5px] font-bold uppercase tracking-[0.12em] text-slate-500">Tu texto</p>
+        <p class="mt-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[12.5px] leading-6">{% for part in result.diff.left %}{% if part.changed %}<mark class="rounded bg-red-100 px-0.5">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %} {% endfor %}</p>
 
         <div class="mt-3 flex items-center justify-between gap-2">
-            <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-700">Texto sugerido</p>
-            <button type="button" data-copy="{{ result.answer.propuesta }}" class="copy-btn inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-2.5 text-[11px] font-bold text-emerald-800 transition hover:bg-emerald-50" aria-label="Copiar el texto sugerido">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+            <p class="text-[10.5px] font-bold uppercase tracking-[0.12em] text-emerald-700">Sugerido</p>
+            <button type="button" data-copy="{{ result.answer.propuesta }}" class="copy-btn inline-flex h-7 items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-2.5 text-[11px] font-bold text-emerald-800 transition hover:bg-emerald-50" aria-label="Copiar el texto sugerido">
+                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
                 <span class="copy-label">Copiar</span>
             </button>
         </div>
-        <p class="mt-1 rounded-lg border border-emerald-200 bg-white p-3 text-[12.5px] leading-6">{% for part in result.diff.right %}{% if part.changed %}<mark class="rounded bg-emerald-200 px-0.5">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %} {% endfor %}</p>
-        <p class="mt-2 text-[11.5px] text-slate-500">Cópialo, pégalo en tu documento y dale tu toque personal. Verifica que conserve tu idea y que lleve la cita.</p>
+        <p class="mt-1 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 text-[12.5px] leading-6">{% for part in result.diff.right %}{% if part.changed %}<mark class="rounded bg-emerald-200 px-0.5">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %} {% endfor %}</p>
+    {% else %}
+        <p class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-[12.5px] leading-6">{{ result.original }}</p>
     {% endif %}
 
-    {% if result.answer.terminos_clave %}
-        <p class="mt-3 text-[12px]"><span class="font-bold text-slate-700">Términos clave a conservar:</span> {{ result.answer.terminos_clave|join:", " }}</p>
+    <p class="mt-3 text-[12.5px] leading-6 text-slate-700">{{ result.answer.explicacion }}</p>
+
+    {% if result.answer.citation.in_text or result.answer.citation.reference %}
+        <p class="mt-2 text-[12px] leading-5 text-slate-700"><span class="font-bold text-[#123f9e]">Citar:</span> {{ result.answer.citation.in_text }}{% if result.answer.citation.reference %} · <span class="text-slate-600">{{ result.answer.citation.reference }}</span>{% endif %}</p>
+        {% if result.answer.citation.note %}<p class="text-[11px] text-slate-500">{{ result.answer.citation.note }}</p>{% endif %}
+    {% elif result.answer.citation.note %}
+        <p class="mt-2 text-[11.5px] text-slate-500">{{ result.answer.citation.note }}</p>
     {% endif %}
 
-    {% if result.answer.sugerencias %}
-        <h3 class="mt-3 text-[12px] font-bold text-slate-700">Cómo mejorarlo</h3>
-        <ul class="mt-1 list-disc space-y-1 pl-5 text-[12.5px] leading-6 text-slate-700">
-            {% for item in result.answer.sugerencias %}<li>{{ item }}</li>{% endfor %}
-        </ul>
+    {% if result.answer.sugerencias or result.answer.terminos_clave %}
+    <details class="mt-2 text-[12px]">
+        <summary class="cursor-pointer font-bold text-[#123f9e]">Cómo mejorarlo</summary>
+        {% if result.answer.sugerencias %}<ul class="mt-1 list-disc space-y-1 pl-5 leading-6 text-slate-700">{% for item in result.answer.sugerencias %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+        {% if result.answer.terminos_clave %}<p class="mt-1 text-slate-600"><span class="font-semibold">Conserva:</span> {{ result.answer.terminos_clave|join:", " }}</p>{% endif %}
+    </details>
     {% endif %}
-
-    {% if result.answer.citation.reference or result.answer.citation.note %}
-        <div class="mt-3 rounded-lg border border-[#236bfd]/20 bg-[#eef3ff] p-3 text-[12px] leading-5">
-            <p class="font-bold text-[#123f9e]">Cita sugerida (APA 7)</p>
-            {% if result.answer.citation.in_text %}<p class="mt-1"><span class="font-semibold">En el texto:</span> {{ result.answer.citation.in_text }}</p>{% endif %}
-            {% if result.answer.citation.reference %}<p class="mt-1"><span class="font-semibold">Referencia:</span> {{ result.answer.citation.reference }}</p>{% endif %}
-            <p class="mt-1 text-slate-600">{{ result.answer.citation.note }}</p>
-        </div>
-    {% endif %}
-</section>
+</div>

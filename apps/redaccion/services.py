@@ -13,7 +13,7 @@ from apps.analysis.models import OaiRecord
 from apps.documents.models import Document, PermissionProfile
 from apps.documents.services import SubmissionPolicy
 from apps.redaccion import llm
-from apps.redaccion.location import describe, locate, split_blocks
+from apps.redaccion.location import body_start, describe, locate, split_blocks
 from apps.redaccion.exceptions import (
     AssistantDisabledError,
     AssistantFragmentError,
@@ -137,6 +137,12 @@ class Fragment:
     offset: int | None = None
 
     @property
+    def source_label(self) -> str:
+        if self.kind != FragmentKind.SIMILARITY or self.source is None:
+            return "Posible texto de IA" if self.kind == FragmentKind.AI else ""
+        return f"{self.source.display_title[:110]} · {self.source.display_subtitle}"
+
+    @property
     def location_text(self) -> str:
         return describe(self.location)
 
@@ -181,14 +187,20 @@ def list_fragments(report: AnalysisReport) -> list[Fragment]:
     fragments = _collect_fragments(report)
     content = resolve_analyzed_content(report)
     blocks = split_blocks(content) if content else []
+    start_of_body = body_start(blocks) if blocks else 0
+    kept: list[Fragment] = []
     for fragment in fragments:
         offset = fragment.offset
         if offset is None:
             index = content.find(fragment.text[:60]) if content else -1
             offset = index if index >= 0 else None
+        # Portada, dedicatoria e índice no se reescriben.
+        if offset is not None and offset < start_of_body:
+            continue
         if blocks and offset is not None:
             fragment.location = locate(blocks, offset)
-    return fragments
+        kept.append(fragment)
+    return kept
 
 
 def _collect_fragments(report: AnalysisReport) -> list[Fragment]:

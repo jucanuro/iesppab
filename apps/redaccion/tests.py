@@ -306,12 +306,11 @@ class SugerenciaDebajoTests(BaseAsistente):
     def test_sugerencia_bajo_el_fragmento_con_boton_copiar(self):
         self.activar()
         response, _ = self.pedir()
-        self.assertContains(response, "Tu texto</p>")
-        self.assertContains(response, "Sugerido</p>")
+        self.assertContains(response, "data-suggested")
         self.assertContains(response, 'class="copy-btn')
         self.assertContains(response, "La investigación siguió un enfoque cuantitativo")
         # El resultado va dentro de la tarjeta del fragmento.
-        self.assertContains(response, 'aria-label="Sugerencia"', count=1)
+        self.assertContains(response, "data-suggested", count=1)
 
     def test_portada_no_es_seccion(self):
         from apps.redaccion.location import looks_like_heading
@@ -352,7 +351,7 @@ class LoteTests(BaseAsistente):
         response, ask = self.pedir_lote()
         self.assertEqual(ask.call_count, 1)
         self.assertContains(response, 'class="copy-btn', count=2)  # los 2 de similitud; el de IA no reescribe
-        self.assertContains(response, "Tu texto</p>", count=2)
+        self.assertContains(response, "data-suggested", count=2)
         self.assertEqual(AssistantUsage.objects.count(), 3)
 
     def test_el_lote_cuenta_como_una_consulta(self):
@@ -485,3 +484,12 @@ class LlmRespaldoTests(SimpleTestCase):
             with self.assertRaises(AssistantProviderError):
                 llm.ask_json("s", "p")
         self.assertEqual(post.call_count, 1)
+
+
+class DisenoTests(BaseAsistente):
+    def test_pagina_con_dropzone_y_dos_columnas(self):
+        self.activar()
+        response = self.client.get(self.url)
+        self.assertContains(response, "md:grid-cols-2")
+        self.assertContains(response, 'name="document_file"')
+        self.assertContains(response, "Aquí aparecerá la propuesta")

@@ -1,0 +1,41 @@
+{% comment %}
+Zona para soltar o elegir un archivo (PDF o DOCX, máx. 25 MB).
+Uso: {% include "components/file_drop.html" with input_id="mi_archivo" %}
+El input se llama document_file y es obligatorio.
+{% endcomment %}
+<div x-data="{
+        name: '', size: '', over: false, error: '',
+        pick(files) {
+            this.error = '';
+            if (!files || !files.length) { this.name = ''; this.size = ''; return; }
+            const file = files[0];
+            if (!/\.(pdf|docx)$/i.test(file.name)) {
+                this.error = 'Solo se aceptan archivos PDF o DOCX.';
+                this.$refs.input.value = ''; this.name = ''; this.size = ''; return;
+            }
+            if (file.size > 25 * 1024 * 1024) {
+                this.error = 'El archivo supera los 25 MB.';
+                this.$refs.input.value = ''; this.name = ''; this.size = ''; return;
+            }
+            this.name = file.name;
+            this.size = file.size >= 1048576 ? (file.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(file.size / 1024)) + ' KB';
+        }
+    }">
+    <label for="{{ input_id }}"
+           class="group flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-5 text-center transition"
+           :class="over ? 'border-brand-500 bg-brand-50' : (name ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-300 bg-slate-50/60 hover:border-brand-500/60 hover:bg-brand-50/50')"
+           @dragover.prevent="over = true" @dragleave.prevent="over = false"
+           @drop.prevent="over = false; $refs.input.files = $event.dataTransfer.files; pick($refs.input.files)">
+        <span class="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-sm" :class="name ? 'text-emerald-600' : 'text-brand-600'">
+            <svg x-show="!name" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M12 4 7 9M12 4l5 5M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
+            <svg x-show="name" x-cloak class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>
+        </span>
+        <span x-show="!name" class="text-[13px] font-semibold text-slate-700">Arrastra tu archivo aquí o <span class="text-brand-600 underline underline-offset-2">elígelo</span></span>
+        <span x-show="name" x-cloak class="max-w-full break-all text-[13px] font-semibold text-slate-800" x-text="name"></span>
+        <span class="text-[11.5px] text-slate-500"><span x-show="size" x-cloak x-text="size + ' · '"></span>PDF o DOCX, máx. 25 MB</span>
+        <input id="{{ input_id }}" name="document_file" type="file" required x-ref="input" class="sr-only"
+               accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+               @change="pick($el.files)">
+    </label>
+    <p x-show="error" x-cloak class="mt-1.5 text-[12px] font-semibold text-red-600" x-text="error" role="alert"></p>
+</div>

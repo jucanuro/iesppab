@@ -49,18 +49,30 @@
     </div>
 
     <!-- MODAL NUEVA VERSIÓN -->
-    <div x-show="versionDoc" x-cloak class="fixed inset-0 z-[75] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="versionTitle">
-        <div class="fixed inset-0 bg-slate-900/50" @click="versionDoc = null" aria-hidden="true"></div>
-        <form method="post" enctype="multipart/form-data" :action="versionDoc && versionDoc.url" class="relative w-full max-w-md rounded-xl2 border border-slate-200 bg-white p-5 shadow-lift" data-submit-spinner>
+    <div x-show="versionDoc" x-cloak class="fixed inset-0 z-[75] flex items-end justify-center p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="versionTitle">
+        <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]" @click="versionDoc = null" aria-hidden="true"></div>
+        <form method="post" enctype="multipart/form-data" :action="versionDoc && versionDoc.url" class="relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-slate-200 bg-white shadow-lift sm:rounded-2xl" data-submit-spinner>
             {% csrf_token %}
-            <h2 id="versionTitle" class="text-[15px] font-bold text-brand-900">Subir versión <span x-text="versionDoc && versionDoc.version"></span></h2>
-            <p class="mt-1 break-words text-[13px] font-semibold text-slate-800" x-text="versionDoc && versionDoc.title"></p>
-            <p class="mt-2 text-[12.5px] leading-5 text-slate-600">
-                Usa esto cuando corregiste el trabajo. Mantiene el título, alumno, asesor y curso; la bandeja mostrará la versión nueva y guardará el informe de cada versión. Las versiones anteriores no cuentan como fuente de similitud. Gasta un envío como cualquier subida.
-            </p>
-            <label for="version_file" class="field-label mt-3">Archivo corregido (PDF o DOCX, máx. 25 MB)</label>
-            <input id="version_file" name="document_file" type="file" required accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="field text-[13px]">
-            <div class="mt-4 flex justify-end gap-2">
+            <div class="flex items-start gap-3 border-b border-slate-100 px-5 py-4">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-[13px] font-extrabold text-brand-700">v<span x-text="versionDoc && versionDoc.version"></span></span>
+                <div class="min-w-0 flex-1">
+                    <h2 id="versionTitle" class="text-[16px] font-bold leading-tight text-brand-900">Subir versión corregida</h2>
+                    <p class="mt-0.5 truncate text-[12.5px] font-semibold text-slate-500" x-text="versionDoc && versionDoc.title" :title="versionDoc && versionDoc.title"></p>
+                </div>
+                <button type="button" class="icon-btn -mr-2 -mt-1" @click="versionDoc = null" aria-label="Cerrar">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                </button>
+            </div>
+            <div class="space-y-4 px-5 py-4">
+                <ul class="space-y-1.5 text-[12.5px] leading-5 text-slate-600">
+                    <li class="flex gap-2"><svg class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Mantiene el título, alumno, asesor y curso.</li>
+                    <li class="flex gap-2"><svg class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>La bandeja muestra la versión nueva y guarda el informe de cada versión.</li>
+                    <li class="flex gap-2"><svg class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Las versiones anteriores no cuentan como fuente de similitud.</li>
+                    <li class="flex gap-2"><svg class="mt-0.5 h-4 w-4 shrink-0 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.1"/></svg>Gasta un envío, como cualquier subida.</li>
+                </ul>
+                {% include "components/file_drop.html" with input_id="version_file" %}
+            </div>
+            <div class="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 bg-white/95 px-5 py-3 backdrop-blur">
                 <button type="button" class="btn btn-secondary btn-sm" @click="versionDoc = null">Cancelar</button>
                 <button type="submit" class="btn btn-primary btn-sm" data-loading-label="Subiendo…">Subir versión</button>
             </div>

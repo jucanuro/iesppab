@@ -11,6 +11,7 @@ from apps.analysis.models import OaiRecord
 from apps.documents.models import Document, PermissionProfile
 from apps.documents.services import SubmissionPolicy
 from apps.redaccion import llm
+from apps.redaccion.location import describe, locate, split_blocks
 from apps.redaccion.exceptions import (
     AssistantDisabledError,
     AssistantFragmentError,
@@ -27,6 +28,7 @@ from apps.redaccion.models import (
 )
 from apps.redaccion.prompts import SYSTEM_PROMPT, build_prompt, build_summary_prompt
 from apps.reports.models import AnalysisReport, FindingType, ReportSource
+from apps.reports.services import resolve_analyzed_content
 
 MAX_FRAGMENT_CHARS = 2000
 MAX_SUMMARY_CHARS = 12000
@@ -116,6 +118,12 @@ class Fragment:
     reason: str
     source: ReportSource | None = None
     citation: dict = field(default_factory=dict)
+    location: dict = field(default_factory=dict)
+    offset: int | None = None
+
+    @property
+    def location_text(self) -> str:
+        return describe(self.location)
 
     @property
     def modes(self) -> list[tuple[str, str]]:
@@ -155,6 +163,20 @@ AI_REASON = (
 
 
 def list_fragments(report: AnalysisReport) -> list[Fragment]:
+    fragments = _collect_fragments(report)
+    content = resolve_analyzed_content(report)
+    blocks = split_blocks(content) if content else []
+    for fragment in fragments:
+        offset = fragment.offset
+        if offset is None:
+            index = content.find(fragment.text[:60]) if content else -1
+            offset = index if index >= 0 else None
+        if blocks and offset is not None:
+            fragment.location = locate(blocks, offset)
+    return fragments
+
+
+def _collect_fragments(report: AnalysisReport) -> list[Fragment]:
     fragments: list[Fragment] = []
 
     findings = (
@@ -176,6 +198,7 @@ def list_fragments(report: AnalysisReport) -> list[Fragment]:
                 reason=similarity_reason(finding.source),
                 source=finding.source,
                 citation=build_citation(finding.source),
+                offset=finding.start_offset,
             )
         )
 
@@ -188,7 +211,7 @@ def list_fragments(report: AnalysisReport) -> list[Fragment]:
     else:
         for finding in report.findings.filter(finding_type=FindingType.AI_GENERATED).order_by("start_offset"):
             fragments.append(
-                Fragment(ref=f"ia:{finding.id}", kind=FragmentKind.AI, text=_trim(finding.text_excerpt), reason=AI_REASON)
+                Fragment(ref=f"ia:{finding.id}", kind=FragmentKind.AI, text=_trim(finding.text_excerpt), reason=AI_REASON, offset=finding.start_offset)
             )
 
     return fragments
@@ -354,6 +377,7 @@ class WritingAssistantService:
             kind=fragment.kind,
             mode=mode,
             fragment=fragment.text,
+            location=fragment.location_text,
             source_title=fragment.source.display_title if fragment.source else "",
             in_text_citation=citation.get("in_text", ""),
             reference=citation.get("reference", ""),
@@ -364,6 +388,7 @@ class WritingAssistantService:
             document=document,
             fragment_kind=fragment.kind,
             fragment_ref=ref,
+            fragment_location=fragment.location_text,
             fragment_text=fragment.text,
             mode=mode,
             source_title=(fragment.source.display_title if fragment.source else "")[:300],
@@ -378,7 +403,7 @@ class WritingAssistantService:
             usage.save()
             raise
 
-        usage.response = {**normalize_answer(answer.data, mode), "citation": citation, "reason": fragment.reason}
+        usage.response = {**normalize_answer(answer.data, mode), "citation": citation, "reason": fragment.reason, "location": fragment.location_text}
         usage.provider = answer.provider
         usage.model_name = answer.model
         usage.save()

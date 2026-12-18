@@ -259,3 +259,41 @@ class ResumenTests(AsistenteTestCase):
             reverse("redaccion:citas"), {"kind": "web", "title": "Guía", "year": "2021"}
         )
         self.assertContains(response, "(Guía, 2021)")
+
+
+class UbicacionTests(SimpleTestCase):
+    TEXTO = (
+        "OBJETIVOS\n\nPrimer párrafo de objetivos con bastante texto para ser un párrafo.\n\n"
+        "Segundo párrafo de objetivos con más texto todavía.\n\n"
+        "2. Desarrollo\n\nPárrafo del desarrollo que habla de la metodología aplicada."
+    )
+
+    def test_detecta_seccion_y_parrafo(self):
+        from apps.redaccion.location import describe, locate, split_blocks
+
+        blocks = split_blocks(self.TEXTO)
+        loc = locate(blocks, self.TEXTO.index("metodología"))
+        self.assertEqual(loc["section"], "2. Desarrollo")
+        self.assertEqual(loc["paragraph_in_section"], 1)
+        self.assertEqual(loc["paragraph"], 3)
+        loc2 = locate(blocks, self.TEXTO.index("Segundo"))
+        self.assertEqual(loc2["section"], "OBJETIVOS")
+        self.assertEqual(loc2["paragraph_in_section"], 2)
+        self.assertIn("Sección «OBJETIVOS», párrafo 2", describe(loc2))
+
+    def test_oracion_larga_no_es_titulo(self):
+        from apps.redaccion.location import looks_like_heading
+
+        self.assertFalse(looks_like_heading("Esta es una oración completa que termina con punto."))
+
+
+class VersionMejoradaTests(AsistenteTestCase):
+    def test_muestra_formulario_de_nueva_version(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, reverse("documents:new-version", args=[self.document.id]))
+        self.assertContains(response, "Subir versión mejorada")
+
+    def test_no_se_ofrece_si_esta_anulado_o_reemplazado(self):
+        Document.objects.filter(pk=self.document.pk).update(is_superseded=True)
+        response = self.client.get(self.url)
+        self.assertNotContains(response, "Subir versión mejorada")

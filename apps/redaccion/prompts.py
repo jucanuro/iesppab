@@ -63,6 +63,7 @@ def build_prompt(
     kind: str,
     mode: str,
     fragment: str,
+    location: str = "",
     source_title: str = "",
     in_text_citation: str = "",
     reference: str = "",
@@ -82,6 +83,8 @@ def build_prompt(
         )
     else:
         lines.append(AI_CONTEXT)
+    if location:
+        lines.append(f"Ubicación en el documento: {location}")
     lines.append("")
     lines.append(f"Modo: {MODE_INSTRUCTIONS[mode]}")
     lines.append("")

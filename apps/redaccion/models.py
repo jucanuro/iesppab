@@ -102,6 +102,9 @@ class AssistantUsage(TimeStampedModel):
         max_length=20, choices=FragmentKind.choices, verbose_name=_("Tipo de fragmento")
     )
     fragment_ref = models.CharField(max_length=80, verbose_name=_("Referencia del fragmento"))
+    fragment_location = models.CharField(
+        max_length=300, blank=True, default="", verbose_name=_("Ubicación en el documento")
+    )
     fragment_text = models.TextField(verbose_name=_("Fragmento"))
     mode = models.CharField(max_length=30, choices=AssistantMode.choices, verbose_name=_("Modo"))
     source_title = models.CharField(

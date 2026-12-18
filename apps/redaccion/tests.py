@@ -259,3 +259,29 @@ class ResumenTests(AsistenteTestCase):
             reverse("redaccion:citas"), {"kind": "web", "title": "Guía", "year": "2021"}
         )
         self.assertContains(response, "(Guía, 2021)")
+
+
+class UbicacionTests(SimpleTestCase):
+    TEXTO = (
+        "OBJETIVOS\n\nPrimer párrafo de objetivos con bastante texto para ser un párrafo.\n\n"
+        "Segundo párrafo de objetivos con más texto todavía.\n\n"
+        "2. Desarrollo\n\nPárrafo del desarrollo que habla de la metodología aplicada."
+    )
+
+    def test_detecta_seccion_y_parrafo(self):
+        from apps.redaccion.location import describe, locate, split_blocks
+
+        blocks = split_blocks(self.TEXTO)
+        loc = locate(blocks, self.TEXTO.index("metodología"))
+        self.assertEqual(loc["section"], "2. Desarrollo")
+        self.assertEqual(loc["paragraph_in_section"], 1)
+        self.assertEqual(loc["paragraph"], 3)
+        loc2 = locate(blocks, self.TEXTO.index("Segundo"))
+        self.assertEqual(loc2["section"], "OBJETIVOS")
+        self.assertEqual(loc2["paragraph_in_section"], 2)
+        self.assertIn("Sección «OBJETIVOS», párrafo 2", describe(loc2))
+
+    def test_oracion_larga_no_es_titulo(self):
+        from apps.redaccion.location import looks_like_heading
+
+        self.assertFalse(looks_like_heading("Esta es una oración completa que termina con punto."))

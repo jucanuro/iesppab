@@ -9,6 +9,7 @@ from django.shortcuts import render
 from django.views import View
 
 from apps.documents.models import Document
+from apps.documents.services import can_manage_document
 from apps.redaccion.exceptions import AssistantError
 from apps.redaccion.citations import CITATION_KINDS, build_apa_reference
 from apps.redaccion.services import (
@@ -65,6 +66,11 @@ class WritingAssistantView(LoginRequiredMixin, View):
                 "similarity_fragments": similarity,
                 "ai_fragments": ai,
                 "result": result,
+                "can_new_version": (
+                    not document.is_voided
+                    and not document.is_superseded
+                    and can_manage_document(request.user, document)
+                ),
                 "summary": summary,
                 "error": error,
             },

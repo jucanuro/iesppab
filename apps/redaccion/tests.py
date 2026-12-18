@@ -285,3 +285,15 @@ class UbicacionTests(SimpleTestCase):
         from apps.redaccion.location import looks_like_heading
 
         self.assertFalse(looks_like_heading("Esta es una oración completa que termina con punto."))
+
+
+class VersionMejoradaTests(AsistenteTestCase):
+    def test_muestra_formulario_de_nueva_version(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, reverse("documents:new-version", args=[self.document.id]))
+        self.assertContains(response, "Subir versión mejorada")
+
+    def test_no_se_ofrece_si_esta_anulado_o_reemplazado(self):
+        Document.objects.filter(pk=self.document.pk).update(is_superseded=True)
+        response = self.client.get(self.url)
+        self.assertNotContains(response, "Subir versión mejorada")

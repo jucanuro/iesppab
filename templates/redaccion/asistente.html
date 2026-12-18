@@ -24,6 +24,19 @@
         {% endif %}
     </section>
 
+    {% if can_new_version %}
+    <section class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4" aria-label="Subir versión mejorada">
+        <p class="text-[13px] font-bold text-emerald-800">¿Ya mejoraste tu texto?</p>
+        <p class="mt-0.5 text-[12px] leading-5 text-slate-600">Edita tu archivo con tus propias palabras y citas, y súbelo como nueva versión (versión {{ document.version_number|add:1 }}). Se analizará de nuevo y tus versiones anteriores quedan guardadas.</p>
+        <form method="post" action="{% url 'documents:new-version' document.id %}" enctype="multipart/form-data" class="mt-3 flex flex-wrap items-center gap-2" data-submit-spinner>
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{% url 'documents:upload' %}">
+            <input type="file" name="document_file" accept=".pdf,.docx" required class="text-[12px]">
+            <button type="submit" data-loading-label="Subiendo…" class="btn btn-primary btn-sm">Subir versión mejorada</button>
+        </form>
+    </section>
+    {% endif %}
+
     {% if allowance.can_use %}
     <form method="post" action="{% url 'redaccion:asistente' document.id %}#resumen" class="flex flex-wrap items-center gap-3" data-submit-spinner>
         {% csrf_token %}

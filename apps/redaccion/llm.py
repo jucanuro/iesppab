@@ -24,9 +24,30 @@ GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:ge
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 
 DEFAULT_MODELS = {
-    "gemini": "gemini-3.6-flash",
+    "gemini": "gemini-3.5-flash-lite",
     "anthropic": "claude-haiku-5-5",
 }
+
+# Modelos de reserva: se prueban en orden si el principal está saturado
+# (5xx), sin cuota (429) o no responde a tiempo.
+DEFAULT_FALLBACK_MODELS = {
+    "gemini": ("gemini-3.1-flash-lite",),
+    "anthropic": (),
+}
+
+# Códigos que justifican probar con otro modelo.
+RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+
+BUSY_MESSAGE = "El servicio de sugerencias está saturado en este momento. Inténtalo en unos minutos."
+NETWORK_MESSAGE = "No se pudo contactar al servicio de sugerencias. Inténtalo en unos minutos."
+
+
+class _RetryableError(Exception):
+    """Fallo pasajero de un modelo; se intenta con el siguiente de reserva."""
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.message = message
 
 
 @dataclass(frozen=True)
@@ -46,6 +67,15 @@ def provider_settings() -> tuple[str, str, str]:
     return provider, model, api_key
 
 
+def fallback_models(provider: str, model: str) -> list[str]:
+    raw = getattr(settings, "REDACCION_LLM_FALLBACK_MODELS", None)
+    if not raw:
+        candidates = list(DEFAULT_FALLBACK_MODELS.get(provider, ()))
+    else:
+        candidates = [name.strip() for name in str(raw).split(",") if name.strip()]
+    return [name for name in dict.fromkeys(candidates) if name != model]
+
+
 def is_configured() -> bool:
     try:
         return bool(provider_settings()[2])
@@ -60,20 +90,30 @@ def ask_json(system: str, prompt: str) -> LlmAnswer:
         raise AssistantProviderError(
             "El asistente no tiene clave de API configurada. Avisa al administrador."
         )
-    timeout = float(getattr(settings, "REDACCION_LLM_TIMEOUT", 60))
+    timeout = float(getattr(settings, "REDACCION_LLM_TIMEOUT", 45))
+    ask = _ask_gemini if provider == "gemini" else _ask_anthropic
 
-    try:
-        if provider == "gemini":
-            text = _ask_gemini(system, prompt, model, api_key, timeout)
-        else:
-            text = _ask_anthropic(system, prompt, model, api_key, timeout)
-    except requests.RequestException as exc:
-        logger.warning("Asistente de redacción: error de red con %s: %s", provider, exc)
-        raise AssistantProviderError(
-            "No se pudo contactar al servicio de sugerencias. Inténtalo en unos minutos."
-        ) from exc
+    last_message = NETWORK_MESSAGE
+    for candidate in [model, *fallback_models(provider, model)]:
+        try:
+            text = ask(system, prompt, candidate, api_key, timeout)
+        except _RetryableError as exc:
+            last_message = exc.message
+            logger.warning(
+                "Asistente de redacción: %s/%s no disponible; se prueba el siguiente modelo.",
+                provider,
+                candidate,
+            )
+            continue
+        except requests.RequestException as exc:
+            last_message = NETWORK_MESSAGE
+            logger.warning(
+                "Asistente de redacción: error de red con %s/%s: %s", provider, candidate, exc
+            )
+            continue
+        return LlmAnswer(data=parse_json(text), provider=provider, model=candidate)
 
-    return LlmAnswer(data=parse_json(text), provider=provider, model=model)
+    raise AssistantProviderError(last_message)
 
 
 def _raise_for_status(response: requests.Response, provider: str) -> None:
@@ -86,9 +126,9 @@ def _raise_for_status(response: requests.Response, provider: str) -> None:
         response.text[:300],
     )
     if response.status_code == 429:
-        raise AssistantProviderError(
-            "El servicio de sugerencias alcanzó su cuota. Inténtalo más tarde."
-        )
+        raise _RetryableError("El servicio de sugerencias alcanzó su cuota. Inténtalo más tarde.")
+    if response.status_code in RETRYABLE_STATUS:
+        raise _RetryableError(BUSY_MESSAGE)
     raise AssistantProviderError("El servicio de sugerencias no respondió correctamente.")
 
 

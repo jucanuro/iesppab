@@ -297,3 +297,21 @@ class VersionMejoradaTests(AsistenteTestCase):
         Document.objects.filter(pk=self.document.pk).update(is_superseded=True)
         response = self.client.get(self.url)
         self.assertNotContains(response, "Subir versión mejorada")
+
+
+class SugerenciaDebajoTests(AsistenteTestCase):
+    def test_sugerencia_bajo_el_fragmento_con_boton_copiar(self):
+        self.activar()
+        response, _ = self.pedir()
+        self.assertContains(response, "Tu texto actual")
+        self.assertContains(response, "Texto sugerido")
+        self.assertContains(response, 'class="copy-btn')
+        self.assertContains(response, "La investigación siguió un enfoque cuantitativo")
+        # El resultado va dentro de la tarjeta del fragmento, no en un bloque aparte arriba.
+        self.assertEqual(response.content.decode().count('id="resultado"'), 1)
+
+    def test_portada_no_es_seccion(self):
+        from apps.redaccion.location import looks_like_heading
+
+        self.assertFalse(looks_like_heading("GRADUANDO : BELLIDO LARA, Vilma Nérida SECCIÓN : MAESTRÍA"))
+        self.assertTrue(looks_like_heading("OBJETIVOS"))

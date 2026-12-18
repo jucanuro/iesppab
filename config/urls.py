@@ -22,6 +22,7 @@ urlpatterns = [
     path("", include("apps.documents.urls", namespace="documents")),
     path("", include("apps.analysis.urls")),
     path("", include("apps.reports.urls")),
+    path("", include("apps.redaccion.urls")),
     path("", include("apps.certificates.urls")),
     path("manual/", include("apps.manual.urls")),
 ]

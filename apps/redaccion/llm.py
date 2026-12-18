@@ -16,7 +16,7 @@ from dataclasses import dataclass
 import requests
 from django.conf import settings
 
-from apps.redaccion.exceptions import AssistantProviderError
+from apps.redaccion.exceptions import AssistantBusyError, AssistantProviderError
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +27,15 @@ DEFAULT_MODELS = {
     "gemini": "gemini-3.6-flash",
     "anthropic": "claude-haiku-5-5",
 }
+# Modelo de respaldo si el principal está saturado (REDACCION_LLM_FALLBACK_MODEL
+# lo cambia; vacío en "none" lo desactiva).
+DEFAULT_FALLBACKS = {
+    "gemini": "gemini-3.5-flash",
+    "anthropic": "claude-sonnet-5-5",
+}
+BUSY_MESSAGE = (
+    "El servicio de sugerencias está saturado en este momento. Inténtalo de nuevo en unos minutos."
+)
 
 
 @dataclass(frozen=True)
@@ -53,27 +62,54 @@ def is_configured() -> bool:
         return False
 
 
-def ask_json(system: str, prompt: str) -> LlmAnswer:
-    """Envía la consulta y devuelve el JSON que respondió el modelo."""
-    provider, model, api_key = provider_settings()
-    if not api_key:
-        raise AssistantProviderError(
-            "El asistente no tiene clave de API configurada. Avisa al administrador."
-        )
-    timeout = float(getattr(settings, "REDACCION_LLM_TIMEOUT", 60))
+def fallback_model(provider: str, model: str) -> str:
+    configured = (getattr(settings, "REDACCION_LLM_FALLBACK_MODEL", "") or "").strip()
+    if configured.lower() == "none":
+        return ""
+    fallback = configured or DEFAULT_FALLBACKS[provider]
+    return "" if fallback == model else fallback
 
+
+def _ask_once(provider: str, model: str, api_key: str, system: str, prompt: str, timeout: float) -> str:
     try:
         if provider == "gemini":
-            text = _ask_gemini(system, prompt, model, api_key, timeout)
-        else:
-            text = _ask_anthropic(system, prompt, model, api_key, timeout)
+            return _ask_gemini(system, prompt, model, api_key, timeout)
+        return _ask_anthropic(system, prompt, model, api_key, timeout)
+    except requests.Timeout as exc:
+        logger.warning("Asistente de redacción: %s (%s) no respondió en %ss", provider, model, timeout)
+        raise AssistantBusyError(BUSY_MESSAGE) from exc
     except requests.RequestException as exc:
         logger.warning("Asistente de redacción: error de red con %s: %s", provider, exc)
         raise AssistantProviderError(
             "No se pudo contactar al servicio de sugerencias. Inténtalo en unos minutos."
         ) from exc
 
-    return LlmAnswer(data=parse_json(text), provider=provider, model=model)
+
+def ask_json(system: str, prompt: str) -> LlmAnswer:
+    """
+    Envía la consulta y devuelve el JSON del modelo. Si el modelo principal está
+    saturado (429/500/503 o sin respuesta a tiempo), reintenta una vez con el
+    modelo de respaldo; si también falla, avisa que el servicio está saturado.
+    """
+    provider, model, api_key = provider_settings()
+    if not api_key:
+        raise AssistantProviderError(
+            "El asistente no tiene clave de API configurada. Avisa al administrador."
+        )
+    timeout = float(getattr(settings, "REDACCION_LLM_TIMEOUT", 40))
+
+    used = model
+    try:
+        text = _ask_once(provider, model, api_key, system, prompt, timeout)
+    except AssistantBusyError:
+        backup = fallback_model(provider, model)
+        if not backup:
+            raise
+        logger.warning("Asistente de redacción: %s saturado, reintento con %s", model, backup)
+        text = _ask_once(provider, backup, api_key, system, prompt, timeout)
+        used = backup
+
+    return LlmAnswer(data=parse_json(text), provider=provider, model=used)
 
 
 def _raise_for_status(response: requests.Response, provider: str) -> None:
@@ -85,10 +121,8 @@ def _raise_for_status(response: requests.Response, provider: str) -> None:
         response.status_code,
         response.text[:300],
     )
-    if response.status_code == 429:
-        raise AssistantProviderError(
-            "El servicio de sugerencias alcanzó su cuota. Inténtalo más tarde."
-        )
+    if response.status_code in (429, 500, 502, 503, 504):
+        raise AssistantBusyError(BUSY_MESSAGE)
     raise AssistantProviderError("El servicio de sugerencias no respondió correctamente.")
 
 

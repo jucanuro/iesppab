@@ -19,3 +19,7 @@ class AssistantFragmentError(AssistantError):
 
 class AssistantProviderError(AssistantError):
     pass
+
+
+class AssistantBusyError(AssistantProviderError):
+    """El proveedor está saturado o sin cuota (429/500/503) o no respondió a tiempo."""

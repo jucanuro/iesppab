@@ -427,3 +427,61 @@ class OmitirPortadaTests(BaseAsistente):
         )
         textos = [f.text for f in list_fragments(self.report)]
         self.assertEqual(textos, ["La metodologia aplicada fue cuantitativa."])
+
+
+class LlmRespaldoTests(SimpleTestCase):
+    def respuesta(self, status, body=None):
+        resp = mock.Mock()
+        resp.status_code = status
+        resp.text = "x"
+        resp.json.return_value = body or {}
+        return resp
+
+    OK = {"candidates": [{"content": {"parts": [{"text": '{"a": 1}'}]}}]}
+
+    @override_settings(GEMINI_API_KEY="k", REDACCION_LLM_PROVIDER="gemini", REDACCION_LLM_MODEL="principal", REDACCION_LLM_FALLBACK_MODEL="respaldo")
+    def test_503_reintenta_con_el_modelo_de_respaldo(self):
+        with mock.patch(
+            "apps.redaccion.llm.requests.post",
+            side_effect=[self.respuesta(503), self.respuesta(200, self.OK)],
+        ) as post:
+            answer = llm.ask_json("s", "p")
+        self.assertEqual(answer.model, "respaldo")
+        self.assertEqual(post.call_count, 2)
+
+    @override_settings(GEMINI_API_KEY="k", REDACCION_LLM_PROVIDER="gemini", REDACCION_LLM_MODEL="principal", REDACCION_LLM_FALLBACK_MODEL="respaldo")
+    def test_si_ambos_fallan_avisa_saturacion(self):
+        from apps.redaccion.exceptions import AssistantBusyError
+
+        with mock.patch(
+            "apps.redaccion.llm.requests.post", side_effect=[self.respuesta(503), self.respuesta(503)]
+        ):
+            with self.assertRaises(AssistantBusyError) as ctx:
+                llm.ask_json("s", "p")
+        self.assertIn("saturado", str(ctx.exception))
+
+    @override_settings(GEMINI_API_KEY="k", REDACCION_LLM_PROVIDER="gemini", REDACCION_LLM_MODEL="principal", REDACCION_LLM_FALLBACK_MODEL="respaldo")
+    def test_timeout_tambien_usa_respaldo(self):
+        import requests
+
+        with mock.patch(
+            "apps.redaccion.llm.requests.post",
+            side_effect=[requests.Timeout("lento"), self.respuesta(200, self.OK)],
+        ):
+            self.assertEqual(llm.ask_json("s", "p").model, "respaldo")
+
+    @override_settings(GEMINI_API_KEY="k", REDACCION_LLM_PROVIDER="gemini", REDACCION_LLM_MODEL="principal", REDACCION_LLM_FALLBACK_MODEL="none")
+    def test_sin_respaldo_no_reintenta(self):
+        from apps.redaccion.exceptions import AssistantBusyError
+
+        with mock.patch("apps.redaccion.llm.requests.post", return_value=self.respuesta(503)) as post:
+            with self.assertRaises(AssistantBusyError):
+                llm.ask_json("s", "p")
+        self.assertEqual(post.call_count, 1)
+
+    @override_settings(GEMINI_API_KEY="k", REDACCION_LLM_PROVIDER="gemini", REDACCION_LLM_MODEL="principal", REDACCION_LLM_FALLBACK_MODEL="respaldo")
+    def test_clave_invalida_no_reintenta(self):
+        with mock.patch("apps.redaccion.llm.requests.post", return_value=self.respuesta(400)) as post:
+            with self.assertRaises(AssistantProviderError):
+                llm.ask_json("s", "p")
+        self.assertEqual(post.call_count, 1)

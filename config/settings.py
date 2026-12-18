@@ -961,6 +961,7 @@ AUTHENTICATION_BACKENDS = ["apps.accounts.backends.UsernameOrStaffEmailBackend"]
 # se editan en /admin; aquí solo el proveedor del modelo de lenguaje.
 REDACCION_LLM_PROVIDER = os.getenv("REDACCION_LLM_PROVIDER", "gemini")
 REDACCION_LLM_MODEL = os.getenv("REDACCION_LLM_MODEL", "")
-REDACCION_LLM_TIMEOUT = float(os.getenv("REDACCION_LLM_TIMEOUT", "60"))
+REDACCION_LLM_FALLBACK_MODEL = os.getenv("REDACCION_LLM_FALLBACK_MODEL", "")
+REDACCION_LLM_TIMEOUT = float(os.getenv("REDACCION_LLM_TIMEOUT", "40"))
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")

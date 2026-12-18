@@ -190,6 +190,54 @@ class Document(TimeStampedModel):
         verbose_name=_("Observación del asesor"),
     )
 
+    # --- Versiones del mismo trabajo --------------------------------------
+    # La versión 1 no tiene `work`; las siguientes apuntan a la versión 1.
+    work = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="later_versions",
+        verbose_name=_("Trabajo (versión 1)"),
+    )
+    version_number = models.PositiveSmallIntegerField(
+        default=1,
+        verbose_name=_("Versión"),
+    )
+    is_superseded = models.BooleanField(
+        default=False,
+        db_index=True,
+        verbose_name=_("Reemplazado por una versión nueva"),
+    )
+
+    # --- Anulación (no se borra: queda para trazabilidad) -----------------
+    is_voided = models.BooleanField(
+        default=False,
+        db_index=True,
+        verbose_name=_("Anulado"),
+    )
+    voided_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name=_("Anulado el"),
+    )
+    voided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="voided_documents",
+        verbose_name=_("Anulado por"),
+    )
+    void_reason = models.TextField(
+        blank=True,
+        verbose_name=_("Motivo de anulación"),
+    )
+    void_removed_from_base = models.BooleanField(
+        default=False,
+        verbose_name=_("Retirado de la base de comparación"),
+    )
+
     class Meta:
         verbose_name = _("Documento")
         verbose_name_plural = _("Documentos")
@@ -209,6 +257,67 @@ class Document(TimeStampedModel):
 
     def __str__(self) -> str:
         return self.title
+
+    @property
+    def work_root_id(self):
+        """Id de la versión 1 del trabajo (la propia si es la versión 1)."""
+        return self.work_id or self.id
+
+
+class DocumentEventAction(models.TextChoices):
+    UPLOADED = "UPLOADED", _("Subido")
+    NEW_VERSION = "NEW_VERSION", _("Nueva versión")
+    VOIDED = "VOIDED", _("Anulado")
+    RESTORED = "RESTORED", _("Restaurado")
+
+
+class DocumentEvent(TimeStampedModel):
+    """
+    Registro de trazabilidad de un documento: quién lo subió, sus nuevas
+    versiones, quién lo anuló (y por qué) y quién lo restauró. Solo se
+    agregan filas; no se editan.
+    """
+
+    document = models.ForeignKey(
+        Document,
+        on_delete=models.CASCADE,
+        related_name="events",
+        verbose_name=_("Documento"),
+    )
+    action = models.CharField(
+        max_length=20,
+        choices=DocumentEventAction.choices,
+        db_index=True,
+        verbose_name=_("Acción"),
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="document_events",
+        verbose_name=_("Usuario"),
+    )
+    note = models.TextField(
+        blank=True,
+        verbose_name=_("Motivo / nota"),
+    )
+    metadata = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name=_("Datos del momento"),
+    )
+
+    class Meta:
+        verbose_name = _("Evento de documento")
+        verbose_name_plural = _("Historial de documentos")
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["document", "created_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_action_display()} · {self.document}"
 
 
 class DocumentText(TimeStampedModel):

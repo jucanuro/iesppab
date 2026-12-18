@@ -1,6 +1,11 @@
 from django.contrib import admin
 
-from apps.documents.models import Document, DocumentText, RolePermission
+from apps.documents.models import (
+    Document,
+    DocumentEvent,
+    DocumentText,
+    RolePermission,
+)
 
 
 @admin.register(Document)
@@ -14,6 +19,8 @@ class DocumentAdmin(admin.ModelAdmin):
         "kind",
         "status",
         "authorization_status",
+        "version_number",
+        "is_voided",
         "language",
         "created_at",
     )
@@ -22,6 +29,8 @@ class DocumentAdmin(admin.ModelAdmin):
         "kind",
         "status",
         "authorization_status",
+        "is_voided",
+        "is_superseded",
         "language",
         "created_at",
     )
@@ -39,6 +48,14 @@ class DocumentAdmin(admin.ModelAdmin):
         "sha256_hash",
         "file_size_bytes",
         "mime_type",
+        "work",
+        "version_number",
+        "is_superseded",
+        "is_voided",
+        "voided_at",
+        "voided_by",
+        "void_reason",
+        "void_removed_from_base",
     )
     autocomplete_fields = (
         "institution",
@@ -46,6 +63,34 @@ class DocumentAdmin(admin.ModelAdmin):
         "uploaded_by",
         "advisor",
     )
+
+
+@admin.register(DocumentEvent)
+class DocumentEventAdmin(admin.ModelAdmin):
+    """Historial de trazabilidad: solo lectura."""
+
+    list_display = ("created_at", "action", "document", "actor", "note")
+    list_filter = ("action", "created_at")
+    search_fields = ("document__title", "actor__username", "note")
+    readonly_fields = (
+        "id",
+        "document",
+        "action",
+        "actor",
+        "note",
+        "metadata",
+        "created_at",
+        "updated_at",
+    )
+
+    def has_add_permission(self, request) -> bool:
+        return False
+
+    def has_change_permission(self, request, obj=None) -> bool:
+        return False
+
+    def has_delete_permission(self, request, obj=None) -> bool:
+        return False
 
 
 @admin.register(DocumentText)

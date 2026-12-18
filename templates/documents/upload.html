@@ -23,8 +23,49 @@
 {% endblock %}
 
 {% block content %}
-<div class="inbox-page" x-data="{ uploadOpen: {% if not has_any_documents %}true{% else %}false{% endif %}, peek: null, toggle(id) { this.peek = this.peek === id ? null : id; } }"
-     @open-upload.window="uploadOpen = true" @keydown.escape.window="if (uploadOpen) uploadOpen = false; else peek = null">
+<div class="inbox-page" x-data="{ uploadOpen: {% if not has_any_documents %}true{% else %}false{% endif %}, peek: null, voidDoc: null, versionDoc: null, toggle(id) { this.peek = this.peek === id ? null : id; } }"
+     @open-upload.window="uploadOpen = true" @open-void.window="voidDoc = $event.detail" @open-version.window="versionDoc = $event.detail"
+     @keydown.escape.window="if (voidDoc) voidDoc = null; else if (versionDoc) versionDoc = null; else if (uploadOpen) uploadOpen = false; else peek = null">
+
+    <!-- MODAL ANULAR -->
+    <div x-show="voidDoc" x-cloak class="fixed inset-0 z-[75] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="voidTitle">
+        <div class="fixed inset-0 bg-slate-900/50" @click="voidDoc = null" aria-hidden="true"></div>
+        <form method="post" :action="voidDoc && voidDoc.url" class="relative w-full max-w-md rounded-xl2 border border-slate-200 bg-white p-5 shadow-lift" data-submit-spinner>
+            {% csrf_token %}
+            <h2 id="voidTitle" class="text-[15px] font-bold text-red-700">Anular documento</h2>
+            <p class="mt-1 break-words text-[13px] font-semibold text-slate-800" x-text="voidDoc && voidDoc.title"></p>
+            <p class="mt-2 text-[12.5px] leading-5 text-slate-600">
+                Dejará de verse en la bandeja y no se podrá analizar. No se borra: queda registrado quién lo anuló, cuándo y por qué.
+                <template x-if="voidDoc && voidDoc.analyzed"><span>Si tenía certificado, se revoca.</span></template>
+                {% if not request.user.is_student_role %}Al anularlo tú, también sale de la base con la que se comparan otros trabajos.{% endif %}
+            </p>
+            <label for="void_reason" class="field-label mt-3">Motivo</label>
+            <textarea id="void_reason" name="reason" required maxlength="500" rows="3" placeholder="Ej. Subida de prueba, archivo equivocado…" class="field text-[13px]"></textarea>
+            <div class="mt-4 flex justify-end gap-2">
+                <button type="button" class="btn btn-secondary btn-sm" @click="voidDoc = null">Cancelar</button>
+                <button type="submit" class="btn btn-sm !bg-red-600 !text-white hover:!bg-red-700" data-loading-label="Anulando…">Anular</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- MODAL NUEVA VERSIÓN -->
+    <div x-show="versionDoc" x-cloak class="fixed inset-0 z-[75] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="versionTitle">
+        <div class="fixed inset-0 bg-slate-900/50" @click="versionDoc = null" aria-hidden="true"></div>
+        <form method="post" enctype="multipart/form-data" :action="versionDoc && versionDoc.url" class="relative w-full max-w-md rounded-xl2 border border-slate-200 bg-white p-5 shadow-lift" data-submit-spinner>
+            {% csrf_token %}
+            <h2 id="versionTitle" class="text-[15px] font-bold text-brand-900">Subir versión <span x-text="versionDoc && versionDoc.version"></span></h2>
+            <p class="mt-1 break-words text-[13px] font-semibold text-slate-800" x-text="versionDoc && versionDoc.title"></p>
+            <p class="mt-2 text-[12.5px] leading-5 text-slate-600">
+                Usa esto cuando corregiste el trabajo. Mantiene el título, alumno, asesor y curso; la bandeja mostrará la versión nueva y guardará el informe de cada versión. Las versiones anteriores no cuentan como fuente de similitud. Gasta un envío como cualquier subida.
+            </p>
+            <label for="version_file" class="field-label mt-3">Archivo corregido (PDF o DOCX, máx. 25 MB)</label>
+            <input id="version_file" name="document_file" type="file" required accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="field text-[13px]">
+            <div class="mt-4 flex justify-end gap-2">
+                <button type="button" class="btn btn-secondary btn-sm" @click="versionDoc = null">Cancelar</button>
+                <button type="submit" class="btn btn-primary btn-sm" data-loading-label="Subiendo…">Subir versión</button>
+            </div>
+        </form>
+    </div>
 
     <!-- FRANJA SUPERIOR (~64 px): título · KPIs · Subir documento -->
     <header class="glass mb-3 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 lg:min-h-16 lg:flex-nowrap">
@@ -230,6 +271,13 @@
                     {% for value, label in status_choices %}
                         <option value="{{ value }}" {% if active_filters.estado == value %}selected{% endif %}>{{ label }}</option>
                     {% endfor %}
+                    {% if admin_status_choices %}
+                        <optgroup label="Seguimiento (administrador)">
+                            {% for value, label in admin_status_choices %}
+                                <option value="{{ value }}" {% if active_filters.estado == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </optgroup>
+                    {% endif %}
                 </select>
                 <label class="sr-only" for="filtro-tipo">Tipo</label>
                 <select id="filtro-tipo" name="tipo" onchange="this.form.submit()" class="field h-9 w-auto text-[12.5px]">
@@ -329,7 +377,7 @@
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5H13"/></svg>
                     </span>
                     <div class="min-w-0">
-                        <p class="line-clamp-1 break-words text-[13px] font-semibold leading-tight text-brand-700" title="{{ document.title }}">{{ document.title }}</p>
+                        <p class="line-clamp-1 break-words text-[13px] font-semibold leading-tight {% if document.is_voided %}text-slate-400 line-through{% else %}text-brand-700{% endif %}" title="{{ document.title }}">{% if document.version_number > 1 or document.is_superseded %}<span class="mr-1 inline-flex rounded-md bg-brand-50 px-1.5 align-middle text-[10.5px] font-bold text-brand-700 no-underline" title="Versión {{ document.version_number }} de este trabajo">v{{ document.version_number }}</span>{% endif %}{% if document.is_superseded and not document.is_voided %}<span class="mr-1 inline-flex rounded-md bg-slate-100 px-1.5 align-middle text-[10.5px] font-semibold text-slate-500">versión anterior</span>{% endif %}{{ document.title }}</p>
                         <p class="truncate text-[11px] leading-tight text-slate-500">{{ document.original_filename }}</p>
                     </div>
                 </div>

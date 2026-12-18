@@ -5,7 +5,10 @@ from django.urls import path
 from apps.documents.views import (
     AuthorizationDecisionView,
     AuthorizationInboxView,
+    DocumentNewVersionView,
+    DocumentRestoreView,
     DocumentUploadView,
+    DocumentVoidView,
     MarkAlumniView,
 )
 
@@ -22,6 +25,21 @@ urlpatterns = [
         "documentos/<uuid:pk>/autorizacion/",
         AuthorizationDecisionView.as_view(),
         name="authorization-decision",
+    ),
+    path(
+        "documentos/<uuid:pk>/anular/",
+        DocumentVoidView.as_view(),
+        name="void",
+    ),
+    path(
+        "documentos/<uuid:pk>/restaurar/",
+        DocumentRestoreView.as_view(),
+        name="restore",
+    ),
+    path(
+        "documentos/<uuid:pk>/nueva-version/",
+        DocumentNewVersionView.as_view(),
+        name="new-version",
     ),
     path(
         "alumnos/<uuid:pk>/egresado/",

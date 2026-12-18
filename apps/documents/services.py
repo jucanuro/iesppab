@@ -10,7 +10,7 @@ import magic
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Max, Q, QuerySet
 from django.utils import timezone
 
 from apps.accounts.models import AdvisorLink, StudentStatus, User, UserRole
@@ -24,6 +24,8 @@ from apps.documents.exceptions import (
 from apps.documents.models import (
     AuthorizationStatus,
     Document,
+    DocumentEvent,
+    DocumentEventAction,
     DocumentKind,
     DocumentStatus,
     PermissionProfile,
@@ -118,6 +120,9 @@ class SubmissionPolicy:
             Document.objects.filter(owner=user)
             .exclude(status=DocumentStatus.FAILED)
             .exclude(authorization_status=AuthorizationStatus.REJECTED)
+            # Anulado sin llegar a analizarse (subida equivocada): no gasta
+            # envío. Si ya se analizó, sí cuenta aunque se anule.
+            .exclude(is_voided=True, status=DocumentStatus.UPLOADED)
         )
 
     @classmethod
@@ -167,8 +172,14 @@ class SubmissionPolicy:
 def ensure_analysis_authorized(document: Document) -> None:
     """
     Impide analizar un documento que espera, o no obtuvo, la autorización de
-    su asesor. Los NOT_REQUIRED y APPROVED se analizan como siempre.
+    su asesor. Los NOT_REQUIRED y APPROVED se analizan como siempre. Un
+    documento anulado no se analiza.
     """
+
+    if document.is_voided:
+        raise AuthorizationError(
+            "Este documento fue anulado; no se puede analizar."
+        )
 
     if document.authorization_status == AuthorizationStatus.PENDING:
         raise AuthorizationError(
@@ -206,10 +217,61 @@ class DocumentUploadService:
         self.uploaded_by = uploaded_by
 
     @transaction.atomic
-    def execute(self, dto: DocumentUploadDTO) -> Document:
+    def execute_new_version(
+        self,
+        previous_id: str | UUID,
+        uploaded_file: UploadedFile | None,
+    ) -> Document:
+        """
+        Sube una versión nueva de un trabajo: mismo título, tipo, alumno,
+        asesor y curso que la versión vigente. Gasta un envío y pide
+        autorización igual que una subida normal.
+        """
+
+        previous = (
+            Document.objects.select_for_update()
+            .select_related("owner", "advisor")
+            .filter(pk=previous_id)
+            .first()
+        )
+
+        if previous is None or not can_manage_document(self.uploaded_by, previous):
+            raise PermissionDenied(
+                "No puedes subir una versión nueva de este documento."
+            )
+
+        if previous.is_voided:
+            raise DocumentUploadError(
+                "Este documento fue anulado; no admite versiones nuevas."
+            )
+
+        if previous.is_superseded:
+            raise DocumentUploadError(
+                "Este trabajo ya tiene una versión más reciente: sube la "
+                "nueva versión desde la última."
+            )
+
+        dto = DocumentUploadDTO(
+            title=previous.title,
+            kind=previous.kind,
+            course_name=previous.course_name,
+            academic_period=previous.academic_period,
+            owner_id=previous.owner_id,
+            advisor_id=previous.advisor_id,
+            uploaded_file=uploaded_file,
+        )
+
+        return self.execute(dto, previous=previous)
+
+    @transaction.atomic
+    def execute(
+        self,
+        dto: DocumentUploadDTO,
+        previous: Document | None = None,
+    ) -> Document:
         try:
             self._validate_payload(dto)
-            owner = self._resolve_owner(dto.owner_id)
+            owner = previous.owner if previous is not None else self._resolve_owner(dto.owner_id)
 
             if owner.institution_id is None:
                 raise InvalidDocumentOwnerError(
@@ -239,7 +301,10 @@ class DocumentUploadService:
 
             # El alumno sube para uno de sus vínculos (docente + curso): el
             # documento guarda ese docente y ese curso.
-            if own_submission and owner.is_student_role:
+            if previous is not None:
+                # La versión nueva sigue con el mismo asesor y curso.
+                advisor = previous.advisor
+            elif own_submission and owner.is_student_role:
                 link = self._resolve_link(owner, dto.link_id)
                 advisor = link.advisor
                 course_name = link.course_name
@@ -283,8 +348,36 @@ class DocumentUploadService:
                 ),
             )
 
+            if previous is not None:
+                work_id = previous.work_root_id
+                document.work_id = work_id
+                document.version_number = (
+                    Document.objects.filter(Q(pk=work_id) | Q(work_id=work_id))
+                    .aggregate(top=Max("version_number"))["top"]
+                    or 1
+                ) + 1
+
             document.full_clean()
             document.save()
+
+            if previous is not None:
+                refresh_latest_version(work_id)
+
+            DocumentEvent.objects.create(
+                document=document,
+                action=(
+                    DocumentEventAction.NEW_VERSION
+                    if previous is not None
+                    else DocumentEventAction.UPLOADED
+                ),
+                actor=self.uploaded_by,
+                metadata={
+                    "sha256": sha256_hash,
+                    "filename": document.original_filename,
+                    "version": document.version_number,
+                    "previous_id": str(previous.pk) if previous else "",
+                },
+            )
 
             logger.info(
                 "Documento registrado correctamente. document_id=%s user_id=%s",
@@ -529,7 +622,10 @@ class SubmissionAuthorizationService:
             "owner",
             "owner__alumni_validated_by",
             "advisor",
-        ).filter(authorization_status=AuthorizationStatus.PENDING)
+        ).filter(
+            authorization_status=AuthorizationStatus.PENDING,
+            is_voided=False,
+        )
 
         if self.actor.is_superuser:
             return documents.order_by("created_at")
@@ -665,6 +761,9 @@ class SubmissionAuthorizationService:
                 "este envío."
             )
 
+        if document.is_voided:
+            raise AuthorizationError("Este documento fue anulado.")
+
         if document.authorization_status != AuthorizationStatus.PENDING:
             raise AuthorizationError("Esta solicitud ya fue resuelta.")
 
@@ -741,3 +840,244 @@ def pending_authorizations_count(user: User) -> int:
         return 0
 
     return SubmissionAuthorizationService(user).pending_documents().count()
+
+
+# --- Anulación y versiones ------------------------------------------------
+
+VOID_REASON_MAX_LENGTH = 500
+CERTIFICATE_VOID_REASON = "El documento fue anulado."
+
+
+def is_institution_admin(user: User, institution_id: Any) -> bool:
+    """Superusuario, o administrador de esa institución."""
+
+    if user.is_superuser:
+        return True
+
+    return bool(
+        user.is_admin_role
+        and user.institution_id is not None
+        and user.institution_id == institution_id
+    )
+
+
+def can_manage_document(user: User, document: Document) -> bool:
+    """
+    Puede anular o subir versión: el alumno dueño, quien lo subió, su asesor
+    y el administrador de la institución.
+    """
+
+    if is_institution_admin(user, document.institution_id):
+        return True
+
+    return user.pk in (
+        document.owner_id,
+        document.uploaded_by_id,
+        document.advisor_id,
+    )
+
+
+def refresh_latest_version(work_id: Any) -> None:
+    """
+    Deja vigente (no reemplazada) solo la versión más alta no anulada del
+    trabajo; las demás no anuladas quedan como versiones anteriores.
+    """
+
+    versions = Document.objects.filter(
+        Q(pk=work_id) | Q(work_id=work_id),
+        is_voided=False,
+    )
+    latest = versions.order_by("-version_number", "-created_at").first()
+
+    if latest is None:
+        return
+
+    versions.exclude(pk=latest.pk).filter(is_superseded=False).update(
+        is_superseded=True,
+        updated_at=timezone.now(),
+    )
+
+    if latest.is_superseded:
+        Document.objects.filter(pk=latest.pk).update(
+            is_superseded=False,
+            updated_at=timezone.now(),
+        )
+
+
+class DocumentVoidService:
+    """
+    Anula un documento: deja de verse en la bandeja (el administrador lo ve
+    en el filtro «Anulados»), no se analiza más, se revoca su certificado y
+    queda un registro con quién, cuándo, por qué y el resultado que tenía.
+
+    Si lo anula el personal (docente, director, administrador) sale también
+    de la base de comparación. Si lo anula el alumno, sigue en la base: un
+    trabajo ya analizado no deja de servir para detectar copias.
+    """
+
+    def __init__(self, actor: User) -> None:
+        self.actor = actor
+
+    @staticmethod
+    def can_void(user: User, document: Document) -> bool:
+        return (
+            not document.is_voided
+            and document.status
+            not in (DocumentStatus.QUEUED, DocumentStatus.PROCESSING)
+            and can_manage_document(user, document)
+        )
+
+    @staticmethod
+    def can_restore(user: User, document: Document) -> bool:
+        return document.is_voided and is_institution_admin(
+            user, document.institution_id
+        )
+
+    @transaction.atomic
+    def void(self, document_id: str | UUID, reason: str) -> Document:
+        reason = (reason or "").strip()
+
+        if not reason:
+            raise DocumentUploadError("Indica el motivo para anular el documento.")
+
+        if len(reason) > VOID_REASON_MAX_LENGTH:
+            raise DocumentUploadError(
+                f"El motivo no puede superar los {VOID_REASON_MAX_LENGTH} caracteres."
+            )
+
+        document = self._get_for_update(document_id)
+
+        if not can_manage_document(self.actor, document):
+            raise PermissionDenied("No puedes anular este documento.")
+
+        if document.is_voided:
+            raise DocumentUploadError("Este documento ya está anulado.")
+
+        if document.status in (DocumentStatus.QUEUED, DocumentStatus.PROCESSING):
+            raise DocumentUploadError(
+                "Hay un análisis en curso; espera a que termine para anularlo."
+            )
+
+        remove_from_base = not self.actor.is_student_role
+        report = getattr(document, "report", None)
+
+        document.is_voided = True
+        document.voided_at = timezone.now()
+        document.voided_by = self.actor
+        document.void_reason = reason
+        document.void_removed_from_base = remove_from_base
+        document.save(
+            update_fields=[
+                "is_voided",
+                "voided_at",
+                "voided_by",
+                "void_reason",
+                "void_removed_from_base",
+                "updated_at",
+            ]
+        )
+
+        if remove_from_base:
+            self._set_in_base(document, active=False)
+
+        revoked = self._revoke_certificate(document)
+        refresh_latest_version(document.work_root_id)
+
+        DocumentEvent.objects.create(
+            document=document,
+            action=DocumentEventAction.VOIDED,
+            actor=self.actor,
+            note=reason,
+            metadata={
+                "status": document.status,
+                "sha256": document.sha256_hash,
+                "version": document.version_number,
+                "similarity_percent": (
+                    str(report.similarity_percent) if report is not None else ""
+                ),
+                "removed_from_base": remove_from_base,
+                "certificate_revoked": revoked,
+            },
+        )
+
+        logger.info(
+            "Documento anulado. document_id=%s actor_id=%s fuera_de_base=%s",
+            document.id,
+            self.actor.id,
+            remove_from_base,
+        )
+
+        return document
+
+    @transaction.atomic
+    def restore(self, document_id: str | UUID) -> Document:
+        document = self._get_for_update(document_id)
+
+        if not is_institution_admin(self.actor, document.institution_id):
+            raise PermissionDenied(
+                "Solo un administrador puede restaurar un documento anulado."
+            )
+
+        if not document.is_voided:
+            raise DocumentUploadError("Este documento no está anulado.")
+
+        if document.void_removed_from_base:
+            self._set_in_base(document, active=True)
+
+        document.is_voided = False
+        document.void_removed_from_base = False
+        document.save(
+            update_fields=["is_voided", "void_removed_from_base", "updated_at"]
+        )
+        refresh_latest_version(document.work_root_id)
+
+        DocumentEvent.objects.create(
+            document=document,
+            action=DocumentEventAction.RESTORED,
+            actor=self.actor,
+            metadata={"previous_reason": document.void_reason},
+        )
+
+        logger.info(
+            "Documento restaurado. document_id=%s actor_id=%s",
+            document.id,
+            self.actor.id,
+        )
+
+        return document
+
+    def _get_for_update(self, document_id: str | UUID) -> Document:
+        document = (
+            Document.objects.select_for_update()
+            .filter(pk=document_id)
+            .first()
+        )
+
+        if document is None:
+            raise PermissionDenied("El documento no existe.")
+
+        return document
+
+    @staticmethod
+    def _set_in_base(document: Document, active: bool) -> None:
+        from apps.analysis.models import DocumentKnowledgeChunk
+
+        DocumentKnowledgeChunk.objects.filter(document=document).update(
+            is_active=active,
+        )
+
+    @staticmethod
+    def _revoke_certificate(document: Document) -> bool:
+        from apps.certificates.models import Certificate
+
+        return bool(
+            Certificate.objects.filter(
+                report__document=document,
+                is_active=True,
+            ).update(
+                is_active=False,
+                revoked_at=timezone.now(),
+                revoke_reason=CERTIFICATE_VOID_REASON,
+                updated_at=timezone.now(),
+            )
+        )

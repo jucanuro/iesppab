@@ -25,6 +25,8 @@ from apps.documents.models import (
 from apps.documents.services import (
     DocumentUploadDTO,
     DocumentUploadService,
+    DocumentVoidService,
+    can_manage_document,
     SubmissionAuthorizationService,
     SubmissionPolicy,
     can_decide_authorizations,
@@ -32,6 +34,26 @@ from apps.documents.services import (
 
 DOCUMENTS_PER_PAGE = 10
 DOCUMENTS_PER_PAGE_CHOICES = (10, 25, 50, 100)
+
+# Filtro «Estado» de la bandeja. Por defecto se ven solo los trabajos
+# vigentes (última versión, no anulados); el administrador tiene además
+# vistas de seguimiento.
+STATUS_FILTER_LABELS = {
+    DocumentStatus.UPLOADED: "Sin analizar",
+    DocumentStatus.QUEUED: "En cola",
+    DocumentStatus.PROCESSING: "Analizando",
+    DocumentStatus.COMPLETED: "Analizado",
+    DocumentStatus.FAILED: "Falló el análisis",
+}
+FILTER_WITH_VERSIONS = "CON_VERSIONES"
+FILTER_VOIDED = "ANULADOS"
+FILTER_SUPERSEDED = "VERSIONES_ANTERIORES"
+FILTER_EVERYTHING = "TODO"
+ADMIN_FILTERS = (
+    (FILTER_VOIDED, "Anulados"),
+    (FILTER_SUPERSEDED, "Versiones anteriores"),
+    (FILTER_EVERYTHING, "Todo (incluye anulados y versiones)"),
+)
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +114,14 @@ class DocumentUploadView(LoginRequiredMixin, TemplateView):
         context["documents_total"] = paginator.count
         context["has_any_documents"] = scoped_documents.exists()
 
-        context["status_choices"] = DocumentStatus.choices
+        context["status_choices"] = [
+            *STATUS_FILTER_LABELS.items(),
+            (FILTER_WITH_VERSIONS, "Con varias versiones"),
+        ]
+        context["admin_status_choices"] = (
+            ADMIN_FILTERS if self._sees_everything(user) else ()
+        )
+        self._attach_version_history(page.object_list)
         context["kind_choices"] = DocumentKind.choices
         context["active_filters"] = active_filters
         context["has_active_filters"] = any(active_filters.values())
@@ -221,23 +250,44 @@ class DocumentUploadView(LoginRequiredMixin, TemplateView):
             "uploaded_by",
             "report",
             "report__certificate",
+            "voided_by",
         )
 
         if user.is_superuser or user.is_admin_role:
             if not user.is_superuser:
                 documents = documents.filter(institution=user.institution)
         else:
+            # Lo anulado desaparece para alumnos, docentes y directores.
             documents = documents.filter(
-                Q(owner=user) | Q(uploaded_by=user) | Q(advisor=user)
+                Q(owner=user) | Q(uploaded_by=user) | Q(advisor=user),
+                is_voided=False,
             )
 
         return documents.order_by("-created_at")
 
+    @staticmethod
+    def _sees_everything(user: User) -> bool:
+        return bool(user.is_superuser or user.is_admin_role)
+
     def _apply_filters(self, documents):
         """Aplica los filtros de la bandeja (estado, tipo, búsqueda)."""
         estado = self.request.GET.get("estado", "").strip()
-        if estado in DocumentStatus.values:
-            documents = documents.filter(status=estado)
+        admin = self._sees_everything(cast(User, self.request.user))
+
+        if admin and estado == FILTER_VOIDED:
+            documents = documents.filter(is_voided=True)
+        elif admin and estado == FILTER_SUPERSEDED:
+            documents = documents.filter(is_voided=False, is_superseded=True)
+        elif admin and estado == FILTER_EVERYTHING:
+            pass
+        else:
+            # Vigentes: la última versión de cada trabajo, sin anulados.
+            documents = documents.filter(is_voided=False, is_superseded=False)
+
+            if estado in DocumentStatus.values:
+                documents = documents.filter(status=estado)
+            elif estado == FILTER_WITH_VERSIONS:
+                documents = documents.filter(version_number__gt=1)
 
         tipo = self.request.GET.get("tipo", "").strip()
         if tipo in DocumentKind.values:
@@ -254,6 +304,43 @@ class DocumentUploadView(LoginRequiredMixin, TemplateView):
             )
 
         return documents
+
+    def _attach_version_history(self, documents) -> None:
+        """
+        Pone en cada documento de la página `version_history`: todas las
+        versiones de su trabajo (con su reporte), en una sola consulta.
+        Alumnos y docentes no ven las versiones anuladas.
+        """
+        documents = list(documents)
+        work_ids = {document.work_root_id for document in documents}
+
+        if not work_ids:
+            return
+
+        versions = Document.objects.select_related("report").filter(
+            Q(pk__in=work_ids) | Q(work_id__in=work_ids)
+        )
+
+        if not self._sees_everything(cast(User, self.request.user)):
+            versions = versions.filter(is_voided=False)
+
+        by_work: dict[Any, list[Document]] = {}
+        for version in versions.order_by("version_number", "created_at"):
+            by_work.setdefault(version.work_root_id, []).append(version)
+
+        user = cast(User, self.request.user)
+
+        for document in documents:
+            history = by_work.get(document.work_root_id, [])
+            document.version_history = history if len(history) > 1 else []
+            # Permisos de las acciones del menú ⋯ de la fila.
+            document.can_void = DocumentVoidService.can_void(user, document)
+            document.can_restore = DocumentVoidService.can_restore(user, document)
+            document.can_new_version = (
+                not document.is_voided
+                and not document.is_superseded
+                and can_manage_document(user, document)
+            )
 
     def _page_size(self) -> int:
         """Documentos por página (`?por_pagina=`), 10 por defecto."""
@@ -406,3 +493,82 @@ class MarkAlumniView(_AuthorizationAccessMixin, View):
         if request.POST.get("next") == "my-students":
             return redirect("accounts:pending-students")
         return redirect("documents:authorizations")
+
+
+class _DocumentActionView(LoginRequiredMixin, View):
+    """POST sobre un documento de la bandeja; vuelve a la bandeja."""
+
+    login_url = reverse_lazy("accounts:login")
+
+    def post(self, request: HttpRequest, pk: Any, *args: Any, **kwargs: Any) -> HttpResponse:
+        user = cast(User, request.user)
+
+        try:
+            self.apply(request, user, pk)
+        except PermissionDenied as exc:
+            logger.warning(
+                "Permiso denegado en acción de documento. user_id=%s doc_id=%s",
+                user.id,
+                pk,
+                exc_info=True,
+            )
+            return HttpResponseForbidden(str(exc))
+        except ValidationError as exc:
+            messages.error(request, DocumentUploadView()._format_validation_error(exc))
+        except DocumentUploadError as exc:
+            messages.error(request, str(exc))
+
+        next_url = request.POST.get("next", "")
+        if next_url.startswith("/") and not next_url.startswith("//"):
+            return redirect(next_url)
+        return redirect("documents:upload")
+
+    def apply(self, request: HttpRequest, user: User, pk: Any) -> None:
+        raise NotImplementedError
+
+
+class DocumentVoidView(_DocumentActionView):
+    """Anula un documento (motivo obligatorio)."""
+
+    def apply(self, request: HttpRequest, user: User, pk: Any) -> None:
+        document = DocumentVoidService(user).void(
+            pk,
+            reason=request.POST.get("reason", ""),
+        )
+        messages.success(
+            request,
+            f"Anulaste «{document.title}». Ya no aparece en la bandeja; "
+            "queda registrado quién lo anuló y por qué.",
+        )
+
+
+class DocumentRestoreView(_DocumentActionView):
+    """Restaura un documento anulado (solo administrador)."""
+
+    def apply(self, request: HttpRequest, user: User, pk: Any) -> None:
+        document = DocumentVoidService(user).restore(pk)
+        messages.success(request, f"Restauraste «{document.title}».")
+
+
+class DocumentNewVersionView(_DocumentActionView):
+    """Sube una versión nueva del mismo trabajo."""
+
+    def apply(self, request: HttpRequest, user: User, pk: Any) -> None:
+        document = DocumentUploadService(uploaded_by=user).execute_new_version(
+            pk,
+            uploaded_file=request.FILES.get("document_file"),
+        )
+
+        if document.authorization_status == AuthorizationStatus.PENDING:
+            messages.success(
+                request,
+                f"Subiste la versión {document.version_number} de "
+                f"«{document.title}». Queda pendiente de autorización de tu "
+                "asesor.",
+            )
+        else:
+            messages.success(
+                request,
+                f"Subiste la versión {document.version_number} de "
+                f"«{document.title}». Ya puedes analizarla desde el menú ⋯.",
+            )

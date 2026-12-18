@@ -12,7 +12,11 @@ para pintar una insignia de muestra sin un documento real.
 {% firstof status document.status as st %}
 {% firstof risk_level document.report.risk_level as risk %}
 {% firstof authorization document.authorization_status as auth %}
-{% if auth == "PENDING" %}
+{% if document.is_voided %}
+    <span class="badge badge-neutral whitespace-nowrap !border-red-200 !bg-red-50 !text-red-700" title="Anulado{% if document.voided_by %} por {{ document.voided_by.get_full_name|default:document.voided_by.username }}{% endif %} el {{ document.voided_at|date:'d/m/Y H:i' }}. Motivo: {{ document.void_reason }}">
+        <span class="badge-dot bg-red-400"></span>Anulado
+    </span>
+{% elif auth == "PENDING" %}
     <span class="badge badge-warning whitespace-nowrap" title="Pendiente de autorización. {% if document.advisor %}Espera la autorización de {{ document.advisor.get_full_name|default:document.advisor.username }}.{% else %}Espera la autorización del asesor.{% endif %} Se analizará automáticamente cuando la apruebe.">
         <span class="badge-dot bg-gold-500"></span>Por autorizar
     </span>

@@ -215,7 +215,11 @@ class ReportDetailView(LoginRequiredMixin, View):
                 queryset = queryset.filter(institution=user.institution)
 
         else:
-            queryset = queryset.filter(Q(owner=user) | Q(uploaded_by=user))
+            # Anulado: solo lo ve el administrador.
+            queryset = queryset.filter(
+                Q(owner=user) | Q(uploaded_by=user),
+                is_voided=False,
+            )
 
         document = queryset.first()
 
@@ -512,6 +516,9 @@ class ReportDownloadMixin(LoginRequiredMixin):
 
         if user.is_superuser:
             return document
+
+        if document.is_voided and not user.is_admin_role:
+            raise PermissionDenied("Este documento fue anulado.")
 
         if user.is_student_role:
             if document.owner_id != user.id:

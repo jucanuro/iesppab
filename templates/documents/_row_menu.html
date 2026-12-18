@@ -1,6 +1,8 @@
 {% comment %}Menú ⋯ de acciones de una fila de la bandeja. Espera `document`. Iconos Lucide en línea.{% endcomment %}
 {% include "components/action_menu_start.html" with label="Más acciones de "|add:document.title %}
-    {% if document.authorization_status == "PENDING" %}
+    {% if document.is_voided %}
+        <span class="menu-item is-disabled" role="menuitem" aria-disabled="true" title="{{ document.void_reason }}"><svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>Documento anulado</span>
+    {% elif document.authorization_status == "PENDING" %}
         <span class="menu-item is-disabled" role="menuitem" aria-disabled="true" title="Se analizará automáticamente cuando el asesor lo autorice."><svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Esperando autorización del asesor</span>
     {% elif document.authorization_status == "REJECTED" %}
         <span class="menu-item is-disabled" role="menuitem" aria-disabled="true" title="{% if document.authorization_note %}{{ document.authorization_note }}{% else %}El asesor rechazó el análisis.{% endif %}"><svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>Análisis rechazado por el asesor</span>
@@ -37,6 +39,22 @@
               title="{% if document.status == 'COMPLETED' and document.report.risk_level == 'HIGH' or document.status == 'COMPLETED' and document.report.risk_level == 'CRITICAL' %}No se puede emitir un certificado con riesgo alto o crítico. Revísalo y vuelve a analizarlo.{% else %}El certificado estará disponible cuando termine el análisis.{% endif %}"><svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.48 12.89 17 22l-5-3-5 3 1.52-9.11"/></svg>Certificado no disponible</span>
     {% endif %}
 
-    <div class="my-1 border-t border-slate-100"></div>
-    <span class="menu-item is-disabled !text-red-300" role="menuitem" aria-disabled="true" title="La eliminación de documentos aún no está disponible en la plataforma."><svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>Eliminar</span>
+    {% if document.can_new_version or document.can_void or document.can_restore %}
+        <div class="my-1 border-t border-slate-100"></div>
+    {% endif %}
+    {% if document.can_new_version %}
+        <button type="button" role="menuitem" class="menu-item" data-url="{% url 'documents:new-version' document.id %}" data-title="{{ document.title }}" data-version="{{ document.version_number|add:1 }}"
+                @click="open = false; $dispatch('open-version', { url: $el.dataset.url, title: $el.dataset.title, version: $el.dataset.version })"><svg class="h-4 w-4 shrink-0 text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M12 4 7 9M12 4l5 5M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>Subir nueva versión</button>
+    {% endif %}
+    {% if document.can_void %}
+        <button type="button" role="menuitem" class="menu-item !text-red-600" data-url="{% url 'documents:void' document.id %}" data-title="{{ document.title }}" data-analyzed="{% if document.status == 'COMPLETED' %}1{% endif %}"
+                @click="open = false; $dispatch('open-void', { url: $el.dataset.url, title: $el.dataset.title, analyzed: !!$el.dataset.analyzed })"><svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>Anular</button>
+    {% endif %}
+    {% if document.can_restore %}
+        <form method="post" action="{% url 'documents:restore' document.id %}" data-submit-spinner>
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" role="menuitem" class="menu-item" data-loading-label="Restaurando…"><svg class="h-4 w-4 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Restaurar documento</button>
+        </form>
+    {% endif %}
 {% include "components/action_menu_end.html" %}

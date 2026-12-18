@@ -38,6 +38,12 @@ from apps.reports.models import AnalysisReport, FindingType, ReportSource
 from apps.reports.services import resolve_analyzed_content
 
 MAX_FRAGMENT_CHARS = 2000
+# Solo se sugiere sobre pasajes que de verdad pesan: las coincidencias vecinas
+# (misma fuente y mismo párrafo, a menos de MERGE_GAP_CHARS) se unen en una, y
+# se descartan las de menos de MIN_FRAGMENT_WORDS palabras o casi solo cifras.
+MERGE_GAP_CHARS = 150
+MIN_FRAGMENT_WORDS = 12
+MAX_NUMERIC_RATIO = 0.35
 MAX_SUMMARY_CHARS = 12000
 # Una solicitud general atiende hasta MAX_BATCH_FRAGMENTS fragmentos, en
 # grupos de BATCH_GROUP_SIZE por llamada al modelo (los grupos van en paralelo).
@@ -135,6 +141,7 @@ class Fragment:
     citation: dict = field(default_factory=dict)
     location: dict = field(default_factory=dict)
     offset: int | None = None
+    end: int | None = None
 
     @property
     def source_label(self) -> str:
@@ -200,7 +207,46 @@ def list_fragments(report: AnalysisReport) -> list[Fragment]:
         if blocks and offset is not None:
             fragment.location = locate(blocks, offset)
         kept.append(fragment)
-    return kept
+    return [f for f in _merge_nearby(kept, content) if _is_relevant(f)]
+
+
+def _source_id(fragment: Fragment):
+    return fragment.source.id if fragment.source else None
+
+
+def _merge_nearby(fragments: list[Fragment], content: str) -> list[Fragment]:
+    """Une coincidencias contiguas de la misma fuente y párrafo en un solo pasaje."""
+    merged: list[Fragment] = []
+    for fragment in fragments:
+        previous = merged[-1] if merged else None
+        if (
+            previous is not None
+            and previous.kind == FragmentKind.SIMILARITY
+            and fragment.kind == FragmentKind.SIMILARITY
+            and previous.end is not None
+            and fragment.offset is not None
+            and 0 <= fragment.offset - previous.end <= MERGE_GAP_CHARS
+            and _source_id(previous) == _source_id(fragment)
+            and previous.location.get("paragraph") == fragment.location.get("paragraph")
+        ):
+            previous.end = max(previous.end, fragment.end or previous.end)
+            if content and previous.offset is not None:
+                previous.text = _trim(content[previous.offset : previous.end])
+            else:
+                previous.text = _trim(f"{previous.text} {fragment.text}")
+            continue
+        merged.append(fragment)
+    return merged
+
+
+def _is_relevant(fragment: Fragment) -> bool:
+    if fragment.kind != FragmentKind.SIMILARITY:
+        return True
+    words = fragment.text.split()
+    if len(words) < MIN_FRAGMENT_WORDS:
+        return False
+    numeric = sum(any(char.isdigit() for char in word) or word in {"%", "–", "-"} for word in words)
+    return numeric / len(words) <= MAX_NUMERIC_RATIO
 
 
 def _collect_fragments(report: AnalysisReport) -> list[Fragment]:
@@ -226,6 +272,7 @@ def _collect_fragments(report: AnalysisReport) -> list[Fragment]:
                 source=finding.source,
                 citation=build_citation(finding.source),
                 offset=finding.start_offset,
+                end=finding.end_offset,
             )
         )
 

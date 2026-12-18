@@ -25,10 +25,11 @@ from apps.redaccion.models import (
     FragmentKind,
     UsageStatus,
 )
-from apps.redaccion.prompts import SYSTEM_PROMPT, build_prompt
+from apps.redaccion.prompts import SYSTEM_PROMPT, build_prompt, build_summary_prompt
 from apps.reports.models import AnalysisReport, FindingType, ReportSource
 
 MAX_FRAGMENT_CHARS = 2000
+MAX_SUMMARY_CHARS = 12000
 
 # Valores si falta la fila del perfil (la migración las crea).
 DEFAULT_POLICIES = {
@@ -378,6 +379,49 @@ class WritingAssistantService:
             raise
 
         usage.response = {**normalize_answer(answer.data, mode), "citation": citation, "reason": fragment.reason}
+        usage.provider = answer.provider
+        usage.model_name = answer.model
+        usage.save()
+        return usage
+
+
+    @staticmethod
+    def summarize(*, user: User, document: Document) -> AssistantUsage:
+        """Resumen del documento para que el autor compruebe qué se entiende y qué falta."""
+        allowance = AssistantPolicy.allowance(user)
+        if not allowance.enabled:
+            raise AssistantDisabledError(allowance.reason)
+        if not allowance.can_use:
+            raise AssistantLimitError(
+                "Alcanzaste el tope de consultas de este mes. Podrás volver a usarlo el próximo mes."
+            )
+        extracted = getattr(document, "extracted_text", None)
+        text = re.sub(r"\s+", " ", (extracted.content if extracted else "") or "").strip()
+        if len(text) < 200:
+            raise AssistantFragmentError("El documento no tiene texto suficiente para resumir.")
+
+        usage = AssistantUsage(
+            user=user,
+            document=document,
+            fragment_kind=FragmentKind.DOCUMENT,
+            fragment_ref="doc",
+            fragment_text=text[:500],
+            mode=AssistantMode.SUMMARY,
+        )
+        try:
+            answer = llm.ask_json(SYSTEM_PROMPT, build_summary_prompt(text[:MAX_SUMMARY_CHARS]))
+        except AssistantProviderError as exc:
+            usage.status = UsageStatus.ERROR
+            usage.error_message = str(exc)[:300]
+            usage.save()
+            raise
+        data = answer.data
+        usage.response = {
+            "resumen": str(data.get("resumen") or "").strip(),
+            "ideas_principales": _clean_list(data.get("ideas_principales")),
+            "vacios": _clean_list(data.get("vacios")),
+            "truncated": len(text) > MAX_SUMMARY_CHARS,
+        }
         usage.provider = answer.provider
         usage.model_name = answer.model
         usage.save()

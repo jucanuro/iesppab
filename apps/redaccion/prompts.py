@@ -90,3 +90,20 @@ def build_prompt(
     lines.append("")
     lines.append(JSON_SHAPE)
     return "\n".join(lines)
+
+
+SUMMARY_SHAPE = """Devuelve exactamente este JSON:
+{
+  "resumen": "resumen de 4 a 6 oraciones del contenido del documento",
+  "ideas_principales": ["3 a 6 ideas centrales, una oración cada una"],
+  "vacios": ["2 a 4 aspectos que el texto desarrolla poco y que el estudiante podría reforzar con su propio análisis o con fuentes citadas"]
+}"""
+
+
+def build_summary_prompt(text: str) -> str:
+    return (
+        "Resume el siguiente trabajo académico para que su autor compruebe si sus ideas "
+        "centrales se entienden y detecte qué le falta desarrollar. No reescribas el "
+        "trabajo ni inventes contenido que no esté en el texto.\n\n"
+        f'Texto (entre triples comillas):\n"""{text}"""\n\n{SUMMARY_SHAPE}'
+    )

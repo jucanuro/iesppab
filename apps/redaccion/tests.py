@@ -201,3 +201,61 @@ class AsistenteTestCase(TestCase):
         citation = build_citation(self.source)
         self.assertIn("example.com", citation["reference"])
         self.assertIn("Verifica", citation["note"])
+
+
+class CitasTests(SimpleTestCase):
+    def test_referencia_libro_apa(self):
+        from apps.redaccion.citations import build_apa_reference
+
+        ref = build_apa_reference(
+            {"kind": "libro", "authors": "Pérez Gómez, Ana María\nLuna, Juan", "year": "2020",
+             "title": "Metodología de la investigación", "publisher": "Editorial Andina"}
+        )
+        self.assertEqual(
+            ref["text"],
+            "Pérez Gómez, A. M. y Luna, J. (2020). Metodología de la investigación. Editorial Andina.",
+        )
+        self.assertEqual(ref["in_text"], "(Pérez Gómez y Luna, 2020)")
+        self.assertTrue(ref["parts"][2][1])  # título en cursiva
+
+    def test_sin_titulo_no_genera(self):
+        from apps.redaccion.citations import build_apa_reference
+
+        self.assertIsNone(build_apa_reference({"kind": "web", "title": " "}))
+
+    def test_sin_anio_usa_sf(self):
+        from apps.redaccion.citations import build_apa_reference
+
+        ref = build_apa_reference({"kind": "web", "title": "Guía", "url": "https://a.pe"})
+        self.assertIn("(s. f.)", ref["text"])
+
+
+class ResumenTests(AsistenteTestCase):
+    def test_resumen_registra_uso(self):
+        from apps.documents.models import DocumentText
+
+        DocumentText.objects.create(
+            document=self.document, content="Texto del trabajo. " * 40, word_count=160, character_count=760
+        )
+        self.activar()
+        data = {"resumen": "Resumen.", "ideas_principales": ["Idea"], "vacios": ["Vacío"]}
+        with mock.patch(
+            "apps.redaccion.services.llm.ask_json",
+            return_value=LlmAnswer(data=data, provider="gemini", model="m"),
+        ):
+            response = self.client.post(self.url, {"action": "summary"})
+        self.assertContains(response, "Resumen.")
+        usage = AssistantUsage.objects.get()
+        self.assertEqual(usage.mode, AssistantMode.SUMMARY)
+        self.assertEqual(usage.response["vacios"], ["Vacío"])
+
+    def test_resumen_sin_texto(self):
+        self.activar()
+        response = self.client.post(self.url, {"action": "summary"})
+        self.assertContains(response, "no tiene texto suficiente")
+
+    def test_pagina_de_citas(self):
+        response = self.client.post(
+            reverse("redaccion:citas"), {"kind": "web", "title": "Guía", "year": "2021"}
+        )
+        self.assertContains(response, "(Guía, 2021)")

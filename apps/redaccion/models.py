@@ -67,6 +67,7 @@ class AssistantRolePolicy(models.Model):
 class FragmentKind(models.TextChoices):
     SIMILARITY = "SIMILARITY", _("Coincidencia con fuente")
     AI = "AI", _("Posible texto generado por IA")
+    DOCUMENT = "DOCUMENT", _("Documento completo")
 
 
 class AssistantMode(models.TextChoices):
@@ -74,6 +75,7 @@ class AssistantMode(models.TextChoices):
     PARAPHRASE_STANDARD = "PARAPHRASE_STANDARD", _("Parafraseo estándar")
     PARAPHRASE_FLUENT = "PARAPHRASE_FLUENT", _("Parafraseo fluido")
     GRAMMAR = "GRAMMAR", _("Mejorar redacción y gramática")
+    SUMMARY = "SUMMARY", _("Resumen del documento")
 
 
 class UsageStatus(models.TextChoices):

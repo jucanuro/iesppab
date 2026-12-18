@@ -10,6 +10,7 @@ from django.views import View
 
 from apps.documents.models import Document
 from apps.redaccion.exceptions import AssistantError
+from apps.redaccion.citations import CITATION_KINDS, build_apa_reference
 from apps.redaccion.services import (
     AssistantPolicy,
     WritingAssistantService,
@@ -37,7 +38,19 @@ class WritingAssistantView(LoginRequiredMixin, View):
             raise Http404("El documento todavía no tiene reporte.")
         return document, report
 
-    def _render(self, request, document, report, *, result=None, error=""):
+    def _summary(self, request, document, report):
+        try:
+            usage = WritingAssistantService.summarize(user=request.user, document=document)
+        except AssistantError as exc:
+            return self._render(request, document, report, error=str(exc))
+        except Exception:
+            logger.exception("Asistente de redacción: error al resumir. document_id=%s", document.id)
+            return self._render(
+                request, document, report, error="No se pudo generar el resumen. Inténtalo de nuevo."
+            )
+        return self._render(request, document, report, summary=usage.response)
+
+    def _render(self, request, document, report, *, result=None, error="", summary=None):
         allowance = AssistantPolicy.allowance(request.user)
         fragments = list_fragments(report)
         similarity = [f for f in fragments if f.kind == "SIMILARITY"]
@@ -52,6 +65,7 @@ class WritingAssistantView(LoginRequiredMixin, View):
                 "similarity_fragments": similarity,
                 "ai_fragments": ai,
                 "result": result,
+                "summary": summary,
                 "error": error,
             },
         )
@@ -62,6 +76,8 @@ class WritingAssistantView(LoginRequiredMixin, View):
 
     def post(self, request: HttpRequest, pk: UUID) -> HttpResponse:
         document, report = self._load(request, pk)
+        if request.POST.get("action") == "summary":
+            return self._summary(request, document, report)
         ref = request.POST.get("fragment", "")
         mode = request.POST.get("mode", "")
         try:
@@ -87,3 +103,23 @@ class WritingAssistantView(LoginRequiredMixin, View):
         }
         # Cuenta actualizada tras registrar el uso.
         return self._render(request, document, report, result=result)
+
+
+class CitationGeneratorView(LoginRequiredMixin, View):
+    """Generador de referencias APA 7 (sin modelo de lenguaje: no consume consultas)."""
+
+    template_name = "redaccion/citas.html"
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        return render(request, self.template_name, {"kinds": CITATION_KINDS, "form": {}, "citation": None})
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        form = {key: request.POST.get(key, "").strip() for key in (
+            "kind", "authors", "year", "title", "container", "publisher", "url", "accessed"
+        )}
+        citation = build_apa_reference(form)
+        return render(
+            request,
+            self.template_name,
+            {"kinds": CITATION_KINDS, "form": form, "citation": citation, "error": "" if citation else "Completa al menos el título."},
+        )

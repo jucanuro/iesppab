@@ -30,7 +30,7 @@ from apps.reports.models import (
     SourceType,
 )
 
-TEXTO = "La metodologia aplicada fue cuantitativa y descriptiva en toda la investigacion."
+TEXTO = "La metodologia aplicada fue cuantitativa y descriptiva en toda la investigacion realizada durante el periodo academico."
 RESPUESTA = {
     "explicacion": "Coincide con una fuente.",
     "propuesta": "La investigación siguió un enfoque cuantitativo (Pérez, 2020).",
@@ -384,8 +384,8 @@ class LoteTests(BaseAsistente):
         super().setUp()
         self.finding2 = self.report.findings.create(
             source=self.source, finding_type=FindingType.SIMILARITY,
-            start_offset=len(TEXTO) + 1, end_offset=len(TEXTO) + 40,
-            text_excerpt="Otro fragmento que coincide con la misma fuente web.",
+            start_offset=1000, end_offset=1060,
+            text_excerpt="Otro fragmento largo que coincide con la misma fuente web en otra parte del documento.",
             confidence_percent=Decimal("80"),
         )
         self.ai = self.report.findings.create(
@@ -481,8 +481,55 @@ class OmitirPortadaTests(BaseAsistente):
         inicio = content.index("La metodologia")
         self.report.findings.create(
             source=self.source, finding_type=FindingType.SIMILARITY, start_offset=inicio,
-            end_offset=inicio + 40, text_excerpt="La metodologia aplicada fue cuantitativa.",
+            end_offset=inicio + 200, text_excerpt="La metodologia aplicada fue cuantitativa. " * 4,
             confidence_percent=Decimal("90"),
         )
         textos = [f.text for f in list_fragments(self.report)]
-        self.assertEqual(textos, ["La metodologia aplicada fue cuantitativa."])
+        self.assertEqual(len(textos), 1)
+        self.assertTrue(textos[0].startswith("La metodologia"))
+
+
+class RelevanciaTests(BaseAsistente):
+    def setUp(self):
+        super().setUp()
+        self.report.findings.all().delete()
+        self.base = "Las practicas pedagogicas innovadoras fortalecen el desempeño docente en la institucion educativa"
+
+    def hallazgo(self, inicio, texto, source=None):
+        return self.report.findings.create(
+            source=source or self.source, finding_type=FindingType.SIMILARITY,
+            start_offset=inicio, end_offset=inicio + len(texto),
+            text_excerpt=texto, confidence_percent=Decimal("90"),
+        )
+
+    def textos(self):
+        from apps.redaccion.services import list_fragments
+
+        return [f.text for f in list_fragments(self.report)]
+
+    def test_descarta_fragmentos_muy_cortos(self):
+        self.hallazgo(0, "fueron de uno y otro, respectivamente")
+        self.assertEqual(self.textos(), [])
+
+    def test_descarta_fragmentos_casi_solo_cifras(self):
+        self.hallazgo(0, "62,2 % 90,2 % 45,1 % 12,5 % 33,3 % 71,8 % 18,2 % 44,4 % 55,5 % 66,6 % 77,7 % 88,8 % 99,9 %")
+        self.assertEqual(self.textos(), [])
+
+    def test_une_coincidencias_vecinas_de_la_misma_fuente(self):
+        primero = self.base
+        segundo = "y los resultados confirman la mejora sostenida del aprendizaje de los estudiantes"
+        self.hallazgo(0, primero)
+        self.hallazgo(len(primero) + 20, segundo)
+        textos = self.textos()
+        self.assertEqual(len(textos), 1)
+        self.assertIn("Las practicas", textos[0])
+        self.assertIn("aprendizaje de los estudiantes", textos[0])
+
+    def test_no_une_si_son_de_fuentes_distintas(self):
+        otra = ReportSource.objects.create(
+            report=self.report, source_type=SourceType.WEB, title="Otra", url="https://otra.com/x",
+            domain="otra.com", matched_percent=Decimal("10"),
+        )
+        self.hallazgo(0, self.base)
+        self.hallazgo(len(self.base) + 20, self.base + " mas", source=otra)
+        self.assertEqual(len(self.textos()), 2)
